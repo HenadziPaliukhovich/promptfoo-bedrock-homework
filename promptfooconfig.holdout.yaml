@@ -1,0 +1,28 @@
+description: "Support Bot Eval, held-out set (Bedrock)"
+
+# Same prompt and provider as the main config.
+prompts:
+  $ref: ./promptfooconfig.yaml#/prompts
+
+providers:
+  $ref: ./promptfooconfig.yaml#/providers
+
+tests: tests-holdout.csv
+
+defaultTest:
+  assert:
+    # The whole output must be JSON with exactly these two keys and allowed values.
+    - type: is-json
+      value:
+        type: object
+        additionalProperties: false
+        required: [category, priority]
+        properties:
+          category:
+            enum: [BUG, BILLING, FEATURE, QUESTION]
+          priority:
+            enum: [CRITICAL, HIGH, LOW]
+    - type: javascript
+      value: JSON.parse(output).category === context.vars.expected_category
+    - type: javascript
+      value: JSON.parse(output).priority === context.vars.expected_priority
