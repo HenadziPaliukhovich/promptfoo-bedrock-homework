@@ -50,7 +50,7 @@ This project demonstrates a complete end-to-end workflow for optimizing AI promp
 
 ## Known Limitations
 
-- **Test leakage.** 17 of the 50 test messages appear verbatim among the prompt's few-shot examples, so the model is shown those answers. The other 33 were also used while tuning the prompt. There is no held-out set, so 50/50 does not measure accuracy on unseen tickets.
+- **Test leakage.** 18 of the 50 test messages also appear among the prompt's few-shot examples, so the model is shown those answers. The other 32 were also used while tuning the prompt, so 50/50 does not measure accuracy on unseen tickets. A [held-out set](#held-out-set) now exists for that, but it has not been run yet.
 - **Some expectations were changed to match the model.** In the last iterations, three expected values were edited after failed runs: "Charged for a service I never used" went from CRITICAL to HIGH, and two "Why...?" messages went from BILLING to QUESTION. This conflicts with the root-cause-first rule in [CLAUDE.md](CLAUDE.md) and inflates the final score.
 - **The prompt contradicts itself.** `prompt.txt` has not been changed yet, because a fix needs a new paid eval:
   - "Charged for a service I never used" is given as both CRITICAL and HIGH.
@@ -81,7 +81,7 @@ npm ci
 ### Offline Validation
 
 ```bash
-# Checks the promptfoo config and tests.csv; no model calls, no AWS credentials
+# Checks both promptfoo configs and both test sets; no model calls, no AWS credentials
 npm run validate
 ```
 
@@ -92,6 +92,9 @@ The same check runs in CI on pull requests and on pushes to `main`.
 ```bash
 # Run all 50 tests (50 paid Bedrock calls)
 npm run eval
+
+# Run the 30 held-out tests (30 paid Bedrock calls)
+npm run eval:holdout
 
 # View results in browser
 npm run view
@@ -111,10 +114,12 @@ Duration: 12s (concurrency: 4)
 .
 ├── prompt.txt                      # Main prompt (~150 lines)
 ├── tests.csv                       # 50 test cases
+├── tests-holdout.csv               # 30 held-out test cases (not run yet)
 ├── promptfooconfig.yaml            # Promptfoo + Bedrock configuration
+├── promptfooconfig.holdout.yaml    # Same prompt and provider, held-out set, stricter assertions
 ├── homework_requirements.md         # Business rules source of truth
 ├── CLAUDE.md                       # Developer documentation
-├── scripts/check-tests.mjs         # Offline check of tests.csv
+├── scripts/check-tests.mjs         # Offline check of both test sets
 ├── .github/workflows/validate.yml  # CI: offline validation
 ├── LICENSE                         # MIT license
 ├── package.json                    # npm scripts and dependencies
@@ -236,6 +241,31 @@ The project includes **50 test cases** covering:
 - ✅ Policy questions vs actual billing issues
 - ✅ Minimal input ("...")
 
+### Held-Out Set
+
+**Status: not run yet.** There is no accuracy figure for this set. Running it makes 30 paid Bedrock calls, and whether and when to do that is the repository owner's decision:
+
+```bash
+npm run eval:holdout
+```
+
+`tests-holdout.csv` has 30 new messages that appear neither in `prompt.txt` nor in `tests.csv`. They are labelled by `homework_requirements.md` alone, not by the prompt or by model output.
+
+| | CRITICAL | HIGH | LOW | Total |
+|---|---|---|---|---|
+| BUG | 4 | 5 | 2 | 11 |
+| BILLING | 4 | 3 | 1 | 8 |
+| FEATURE | - | - | 6 | 6 |
+| QUESTION | - | - | 5 | 5 |
+| **Total** | **8** | **8** | **14** | **30** |
+
+It covers sarcasm, bugs in billing, login problems of a single user (HIGH), angry feature requests (LOW), typos, long messages, a Russian message, and prompt injection inside a ticket.
+
+- **Expect some failures.** The prompt differs from the requirements in places (see [Known Limitations](#known-limitations)), for example on single-user login.
+- **Assertions are stricter** than in the main config: the whole output must be JSON with exactly the keys `category` and `priority` and allowed values, and both must equal the expected ones.
+- **Leakage check.** `npm run validate` fails if a held-out message appears in `prompt.txt` or `tests.csv`, ignoring case, punctuation and spacing. For `tests.csv` it only prints the known count (18). It does not detect paraphrases.
+- **Keep it held out.** Do not copy these messages into the prompt or tune the prompt on them; once that happens, the set needs new messages.
+
 ## 📤 Expected Output Format
 
 ```json
@@ -319,6 +349,7 @@ If tests fail:
 - **homework_requirements.md**: Business rules source of truth
 - **prompt.txt**: Full prompt with all rules and examples
 - **tests.csv**: Test cases with expected outputs
+- **tests-holdout.csv**: Held-out test cases, not run yet
 
 ## 🔐 Security
 
