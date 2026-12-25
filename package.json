@@ -9,8 +9,9 @@
   },
   "scripts": {
     "eval": "promptfoo eval",
+    "eval:holdout": "promptfoo eval -c promptfooconfig.holdout.yaml",
     "view": "promptfoo view",
-    "validate": "promptfoo validate && node scripts/check-tests.mjs"
+    "validate": "promptfoo validate && promptfoo validate -c promptfooconfig.holdout.yaml && node scripts/check-tests.mjs"
   },
   "repository": {
     "type": "git",

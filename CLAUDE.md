@@ -16,6 +16,8 @@ This is a **Promptfoo evaluation project** that tests an AI support ticket class
 
 - `tests.csv` — Test input and expected outputs. Format: `user_message, expected_category, expected_priority`
 
+- `tests-holdout.csv` — Held-out test set in the same format, run with `promptfooconfig.holdout.yaml`. Label it only by `homework_requirements.md`, and never copy its messages into `prompt.txt` or tune the prompt on them.
+
 - `prompt.txt` — The prompt under test (the LLM prompt for the support classifier).
 
 - `promptfooconfig.yaml` — Promptfoo configuration, Bedrock provider settings, and assertion configuration.
