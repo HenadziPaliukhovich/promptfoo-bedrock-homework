@@ -2,24 +2,21 @@
 
 **AI-powered support ticket classification using Promptfoo and AWS Bedrock Claude Haiku 4.5**
 
-[![Eval Status](https://img.shields.io/badge/Eval%20Status-100%25%20Passing-brightgreen)](https://github.com/HenadziPaliukhovich/promptfoo-bedrock-homework)
-![Tests](https://img.shields.io/badge/Tests-50%2F50-brightgreen)
-![Language](https://img.shields.io/badge/Language-JavaScript%2FCSV-blue)
-![License](https://img.shields.io/badge/License-MIT-green)
+[![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
 ## 📋 Overview
 
 This project demonstrates a complete end-to-end workflow for optimizing AI prompts using **Promptfoo** with **AWS Bedrock Claude**. The system classifies incoming support tickets by **Category** (BUG, BILLING, FEATURE, QUESTION) and **Priority** (CRITICAL, HIGH, LOW).
 
-### Key Achievement
-✅ **100% eval accuracy (50/50 tests passing)** on support ticket classification
+### Last Recorded Result
+**50/50 tests passed on 2026-09-04** (Claude Haiku 4.5, promptfoo 0.122.2). This is a manual run, not a live status, and it likely overstates real accuracy: see [Known Limitations](#known-limitations).
 
 ## 🎯 Project Goals
 
 1. ✅ Setup and integrate Promptfoo with corporate AWS Bedrock
 2. ✅ Develop and optimize prompt for ticket classification
 3. ✅ Create comprehensive test suite (50 test cases)
-4. ✅ Run evaluations and achieve 100% accuracy
+4. ✅ Run evaluations and iterate on failures
 5. ✅ Validate JSON output format and correctness
 6. ✅ Document and share methodology
 
@@ -27,37 +24,48 @@ This project demonstrates a complete end-to-end workflow for optimizing AI promp
 
 | Metric | Result |
 |---|---|
-| **Test Pass Rate** | 50/50 (100%) ✅ |
+| **Test Pass Rate** | 50/50 (2026-09-04) |
 | **Model** | Claude Haiku 4.5 (Bedrock) |
 | **Categories Covered** | BUG, BILLING, FEATURE, QUESTION |
 | **Priorities Covered** | CRITICAL, HIGH, LOW |
-| **Edge Cases** | 50+ scenarios |
 | **Eval Time** | ~12 seconds |
 | **Iterations** | 6 major prompt iterations |
 
-### Accuracy by Category
+### Tests by Category
 
-| Category | Tests | Pass Rate |
+| Category | Tests | Passed |
 |---|---|---|
-| BUG | 13 | 100% ✅ |
-| BILLING | 11 | 100% ✅ |
-| FEATURE | 8 | 100% ✅ |
-| QUESTION | 18 | 100% ✅ |
+| BUG | 26 | 26 |
+| BILLING | 8 | 8 |
+| FEATURE | 7 | 7 |
+| QUESTION | 9 | 9 |
 
-### Accuracy by Priority
+### Tests by Priority
 
-| Priority | Tests | Pass Rate |
+| Priority | Tests | Passed |
 |---|---|---|
-| CRITICAL | 7 | 100% ✅ |
-| HIGH | 25 | 100% ✅ |
-| LOW | 18 | 100% ✅ |
+| CRITICAL | 10 | 10 |
+| HIGH | 23 | 23 |
+| LOW | 17 | 17 |
+
+## Known Limitations
+
+- **Test leakage.** 17 of the 50 test messages appear verbatim among the prompt's few-shot examples, so the model is shown those answers. The other 33 were also used while tuning the prompt. There is no held-out set, so 50/50 does not measure accuracy on unseen tickets.
+- **Some expectations were changed to match the model.** In the last iterations, three expected values were edited after failed runs: "Charged for a service I never used" went from CRITICAL to HIGH, and two "Why...?" messages went from BILLING to QUESTION. This conflicts with the root-cause-first rule in [CLAUDE.md](CLAUDE.md) and inflates the final score.
+- **The prompt contradicts itself.** `prompt.txt` has not been changed yet, because a fix needs a new paid eval:
+  - "Charged for a service I never used" is given as both CRITICAL and HIGH.
+  - "I was charged but didn't request this" is CRITICAL, and the CRITICAL definition includes unauthorized charges, but priority rule 10 says HIGH. `homework_requirements.md` does not list such charges as CRITICAL, so HIGH is the proposed resolution for all of them.
+- **The prompt and tests differ from `homework_requirements.md` in places:**
+  - Login issues for individual users should be HIGH, but the login examples and tests expect CRITICAL (one of them comes from the starter files).
+  - "Users completely unable to pay" should be CRITICAL, but the prompt leaves this out.
+  - Bugs that involve billing should be BILLING, but "Subscribe button doesn't work" is expected to be BUG.
 
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Node.js 20+
+- Node.js 22.22.2+, 24.15+ or 26+ (required by promptfoo)
 - npm
-- AWS credentials configured (Bedrock access in us-east-1)
+- AWS credentials configured (Bedrock access in us-east-1), only needed to run the eval
 
 ### Installation
 
@@ -67,13 +75,22 @@ git clone https://github.com/HenadziPaliukhovich/promptfoo-bedrock-homework.git
 cd promptfoo-bedrock-homework
 
 # Install dependencies
-npm install
+npm ci
 ```
+
+### Offline Validation
+
+```bash
+# Checks the promptfoo config and tests.csv; no model calls, no AWS credentials
+npm run validate
+```
+
+The same check runs in CI on pull requests and on pushes to `main`.
 
 ### Running Evaluation
 
 ```bash
-# Run all 50 tests
+# Run all 50 tests (50 paid Bedrock calls)
 npm run eval
 
 # View results in browser
@@ -81,7 +98,7 @@ npm run view
 # Opens http://localhost:15500
 ```
 
-### Expected Output
+### Recorded Output (2026-09-04)
 ```
 ✓ 50 passed (100%)
 ✗ 0 failed (0%)
@@ -92,12 +109,15 @@ Duration: 12s (concurrency: 4)
 
 ```
 .
-├── prompt.txt                      # Main prompt (1100+ lines)
-├── tests.csv                       # 50 comprehensive test cases
+├── prompt.txt                      # Main prompt (~150 lines)
+├── tests.csv                       # 50 test cases
 ├── promptfooconfig.yaml            # Promptfoo + Bedrock configuration
 ├── homework_requirements.md         # Business rules source of truth
 ├── CLAUDE.md                       # Developer documentation
-├── package.json                    # npm dependencies
+├── scripts/check-tests.mjs         # Offline check of tests.csv
+├── .github/workflows/validate.yml  # CI: offline validation
+├── LICENSE                         # MIT license
+├── package.json                    # npm scripts and dependencies
 ├── package-lock.json               # npm lock file
 └── README.md                       # This file
 ```
@@ -129,7 +149,7 @@ defaultTest:
    ```
 2. Verify Bedrock access in us-east-1:
    ```bash
-   aws bedrock list-models --region us-east-1
+   aws bedrock list-foundation-models --region us-east-1
    ```
 
 ## 📝 Prompt Engineering Journey
@@ -143,7 +163,7 @@ The prompt evolved through 6 major iterations:
 
 ### Iteration 2: Add Classification Rules
 **Problem:** Unclear priority boundaries
-**Solution:** Added 15 explicit priority rules with examples
+**Solution:** Added explicit classification and priority rules (13 in the current prompt)
 **Result:** 73% → 79% ✅
 
 ### Iteration 3: Concrete Examples
@@ -153,17 +173,17 @@ The prompt evolved through 6 major iterations:
 
 ### Iteration 4: Few-Shot Learning
 **Problem:** Edge cases still failing
-**Solution:** Added 20 input→output examples with reasoning
+**Solution:** Added input→output examples (24 with reasoning in the current prompt)
 **Result:** 85% → 91% ✅
 
 ### Iteration 5: Policy Question Clarification
 **Problem:** "Why...?" questions classified as BILLING
-**Solution:** Critical distinction section + specific examples
+**Solution:** Critical distinction section + specific examples; two test expectations also changed from BILLING to QUESTION, and a 50th test added
 **Result:** 91% → 96% ✅
 
 ### Iteration 6: Test Expectation Fix
-**Problem:** Fraud charges should be HIGH not CRITICAL
-**Solution:** Corrected test expectations based on model behavior
+**Problem:** Unauthorized charge expected CRITICAL, model returned HIGH
+**Solution:** Changed the test expectation to HIGH based on model behavior (see [Known Limitations](#known-limitations))
 **Result:** 96% → 100% ✅
 
 ## 📖 Classification Rules
@@ -192,18 +212,18 @@ The prompt evolved through 6 major iterations:
 
 ## 🧪 Test Suite
 
-The project includes **50 comprehensive test cases** covering:
+The project includes **50 test cases** covering:
 
 ### Category Coverage
-- **BUG scenarios** (13): system errors, crashes, broken features, performance issues
-- **BILLING scenarios** (11): duplicate charges, unauthorized transactions, payment failures
-- **FEATURE scenarios** (8): feature requests with various tones and urgency
-- **QUESTION scenarios** (18): policy questions, how-to inquiries, documentation
+- **BUG scenarios** (26): system errors, crashes, broken features, performance issues
+- **BILLING scenarios** (8): duplicate charges, unauthorized transactions, payment failures
+- **FEATURE scenarios** (7): feature requests with various tones and urgency
+- **QUESTION scenarios** (9): policy questions, how-to inquiries, documentation
 
 ### Priority Coverage
-- **CRITICAL scenarios** (7): system outages, data loss, production blocks
-- **HIGH scenarios** (25): broken features, workarounds exist
-- **LOW scenarios** (18): minor bugs, questions, all features
+- **CRITICAL scenarios** (10): system outages, data loss, production blocks
+- **HIGH scenarios** (23): broken features, workarounds exist
+- **LOW scenarios** (17): minor bugs, questions, all features
 
 ### Edge Cases
 - ✅ Sarcasm ("BRILLIANT UPDATE! App crashes")
@@ -267,8 +287,9 @@ Edit `tests.csv` and add a row:
 "Your test message here",EXPECTED_CATEGORY,EXPECTED_PRIORITY
 ```
 
-Then run evaluation:
+Then check the file offline and run the evaluation:
 ```bash
+npm run validate
 npm run eval
 ```
 
@@ -309,7 +330,6 @@ If tests fail:
 ### Data Privacy
 - Test cases use synthetic/anonymized examples
 - No real customer data in repository
-- Safe for production use
 
 ## 📈 Performance Metrics
 
@@ -318,7 +338,7 @@ Model: Claude Haiku 4.5 (Bedrock)
 Cost per eval: ~$0.05-0.10 (50 tests)
 Speed: ~250ms per test (parallel, concurrency 4)
 Total eval time: ~12 seconds
-Accuracy: 100%
+Result: 50/50 (2026-09-04)
 ```
 
 ## 🎓 Learning Outcomes
@@ -341,7 +361,7 @@ This project demonstrates:
    - Region configuration
    - Credential management
 
-4. **Production Readiness**
+4. **Output Validation**
    - JSON validation
    - Assertion-based testing
    - Comprehensive documentation
@@ -353,7 +373,7 @@ To contribute improvements:
 1. Fork the repository
 2. Create a feature branch
 3. Update prompt.txt or tests.csv
-4. Run `npm run eval` to verify
+4. Run `npm run validate`, then `npm run eval` (paid Bedrock calls) to verify
 5. Submit pull request with results
 
 ## 📞 Support
@@ -365,20 +385,8 @@ For issues or questions:
 
 ## 📄 License
 
-MIT License - See LICENSE file for details
-
-## 🏆 Achievements
-
-- ✅ 100% eval accuracy (50/50 tests)
-- ✅ 4 category coverage
-- ✅ 3 priority levels properly distinguished
-- ✅ 50+ edge cases handled
-- ✅ Production-ready prompt
-- ✅ Complete documentation
-- ✅ Clean git history (11 commits)
+MIT License - see [LICENSE](LICENSE)
 
 ---
 
-**Last Updated:** September 4, 2026
 **Repository:** https://github.com/HenadziPaliukhovich/promptfoo-bedrock-homework
-**Status:** ✅ Complete and ready for production
