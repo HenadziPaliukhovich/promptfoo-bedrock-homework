@@ -1,24 +1,31 @@
 {
-  "name": "promptfoo",
+  "name": "promptfoo-bedrock-homework",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "private": true,
+  "description": "Promptfoo evaluation of a support ticket classifier on AWS Bedrock",
+  "license": "MIT",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26"
+  },
   "scripts": {
     "eval": "promptfoo eval",
     "view": "promptfoo view",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "validate": "promptfoo validate && node scripts/check-tests.mjs"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/HenadziPaliukhovich/promptfoo-bedrock-homework.git"
   },
-  "keywords": [],
-  "type": "commonjs",
   "bugs": {
     "url": "https://github.com/HenadziPaliukhovich/promptfoo-bedrock-homework/issues"
   },
   "homepage": "https://github.com/HenadziPaliukhovich/promptfoo-bedrock-homework#readme",
   "dependencies": {
-    "promptfoo": "^0.122.2"
+    "promptfoo": "^0.128.0"
+  },
+  "overrides": {
+    "@opencode-ai/sdk": {
+      "cross-spawn": "^7.1.1"
+    }
   }
 }
