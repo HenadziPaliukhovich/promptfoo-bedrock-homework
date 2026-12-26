@@ -12,11 +12,15 @@ const errors = [];
 const normalise = (text) =>
   ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
 
-// A message made only of punctuation ("...") is compared as is.
-const isIn = (prompt, message) =>
-  normalise(message).trim()
-    ? normalise(prompt).includes(normalise(message))
-    : prompt.includes(message);
+// A message made only of punctuation ("...") is compared as is. A message of one
+// word ("Crash") is in every text about crashes, so it counts only as an example of
+// its own: in quotes, in tags or as a whole line.
+function isIn(prompt, message) {
+  const words = normalise(message);
+  if (!words.trim()) return prompt.includes(message);
+  if (words.trim().includes(' ')) return normalise(prompt).includes(words);
+  return prompt.split(/["<>\n]|: /).some((part) => normalise(part) === words);
+}
 
 const prompt = readFileSync('prompt.txt', 'utf8');
 const cleanPrompts = ['prompt-improved.txt', 'prompt-triage.txt'].map((file) => [file, readFileSync(file, 'utf8')]);
