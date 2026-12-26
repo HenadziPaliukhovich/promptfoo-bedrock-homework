@@ -10,10 +10,14 @@ const USAGE = `Usage:
 
 Options:
   --provider ollama|bedrock   default: ollama (local, free). bedrock is a paid call per ticket.
-  --prompt FILE               default: prompt.txt`;
+  --prompt FILE               default: prompt-improved.txt for ollama, prompt.txt for bedrock`;
 
-// The provider settings are the ones the evals use.
-const CONFIGS = { ollama: 'promptfooconfig.local.yaml', bedrock: 'promptfooconfig.yaml' };
+// The provider settings are the ones the evals use. The local default prompt did
+// better on the held-out set (see README); on Bedrock only prompt.txt was measured.
+const PROVIDERS = {
+  ollama: { config: 'promptfooconfig.local.yaml', prompt: 'prompt-improved.txt' },
+  bedrock: { config: 'promptfooconfig.yaml', prompt: 'prompt.txt' },
+};
 
 function fail(message) {
   console.error(message);
@@ -27,7 +31,7 @@ try {
     options: {
       file: { type: 'string' },
       provider: { type: 'string', default: 'ollama' },
-      prompt: { type: 'string', default: `${root}/prompt.txt` },
+      prompt: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -39,7 +43,7 @@ if (values.help) {
   console.log(USAGE);
   process.exit();
 }
-if (!Object.hasOwn(CONFIGS, values.provider)) fail(`Unknown provider: ${values.provider}\n\n${USAGE}`);
+if (!Object.hasOwn(PROVIDERS, values.provider)) fail(`Unknown provider: ${values.provider}\n\n${USAGE}`);
 if (positionals.length > 1) fail(`Put the message in quotes.\n\n${USAGE}`);
 if (positionals.length === 1 && values.file) fail(`Give a message or --file, not both.\n\n${USAGE}`);
 if (positionals.length === 0 && !values.file && process.stdin.isTTY) fail(USAGE);
@@ -56,10 +60,12 @@ const messages = (positionals.length === 1 ? positionals : read(values.file ?? 0
   .filter(Boolean);
 if (messages.length === 0) fail('There is no message to classify.');
 
-const template = read(values.prompt);
-if (!template.includes('{{user_message}}')) fail(`${values.prompt} has no {{user_message}} placeholder.`);
+const defaults = PROVIDERS[values.provider];
+const promptFile = values.prompt ?? `${root}/${defaults.prompt}`;
+const template = read(promptFile);
+if (!template.includes('{{user_message}}')) fail(`${promptFile} has no {{user_message}} placeholder.`);
 
-const { id, config } = readProvider(CONFIGS[values.provider]);
+const { id, config } = readProvider(defaults.config);
 if (values.provider === 'ollama') await checkOllama(id).catch((error) => fail(error.message));
 else console.error(`Sending ${messages.length} paid request(s) to ${id}`);
 

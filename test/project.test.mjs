@@ -82,7 +82,7 @@ test('classify sends one message in the prompt and prints the labels', async () 
   assert.deepEqual(JSON.parse(stdout), { category: 'BUG', priority: 'HIGH' });
   assert.equal(requests.length, 1);
   assert.equal(requests[0].model, MODEL);
-  assert.ok(requests[0].messages[0].content.includes(`User message: ${message}\n`));
+  assert.ok(requests[0].messages[0].content.includes(`Ticket: "${message}"\n`));
 });
 
 test('classify reads several messages from a file and from stdin', async () => {
@@ -95,8 +95,14 @@ test('classify reads several messages from a file and from stdin', async () => {
   }
 });
 
+test('classify uses another prompt when asked', async () => {
+  requests.length = 0;
+  assert.equal((await classify(['--prompt', 'prompt.txt', 'hello'])).code, 0);
+  assert.ok(requests[0].messages[0].content.includes('User message: hello\n'));
+});
+
 test('classify reports an invalid answer and goes on', async () => {
-  answer = (prompt) => (prompt.includes('User message: first') ? 'Sure! It is a bug.' : BUG);
+  answer = (prompt) => (prompt.includes('Ticket: "first"') ? 'Sure! It is a bug.' : BUG);
   const { code, stdout, stderr } = await classify([], { input: 'first\nsecond' });
   answer = () => BUG;
   assert.equal(code, 1);
