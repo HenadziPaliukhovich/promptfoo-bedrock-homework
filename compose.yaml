@@ -18,6 +18,9 @@ services:
       TRIAGE_RETENTION_DAYS: ${TRIAGE_RETENTION_DAYS:-90}
       TRIAGE_KEEP_BACKUPS: ${TRIAGE_KEEP_BACKUPS:-7}
       TRIAGE_MAX_QUEUE: ${TRIAGE_MAX_QUEUE:-10000}
+      # Only for a reverse proxy of your own, see docs/OPERATIONS.md
+      TRIAGE_HTTPS: ${TRIAGE_HTTPS:-0}
+      TRIAGE_TRUST_PROXY: ${TRIAGE_TRUST_PROXY:-0}
     volumes:
       - data:/data
     read_only: true

@@ -1,11 +1,12 @@
 // Runs the real commands against a fake Ollama server: no model, no network.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { load } from 'js-yaml';
 import { parseLabels, readProvider, readResults, root } from '../scripts/lib.mjs';
 import { TEST_CASE_HEADER, testCaseLine } from '../src/csv.mjs';
 
@@ -212,4 +213,10 @@ test('tickets of customers are measured as they are, never run', async () => {
   assert.equal(refused.code, 2);
   assert.match(refused.stderr, /npm run gate/);
   assert.equal(requests.length, texts.length);
+});
+
+test('compose passes every setting of a reverse proxy to the service', () => {
+  const { environment } = load(readFileSync(join(root, 'compose.yaml'), 'utf8')).services.triage;
+  assert.equal(environment.TRIAGE_HTTPS, '${TRIAGE_HTTPS:-0}');
+  assert.equal(environment.TRIAGE_TRUST_PROXY, '${TRIAGE_TRUST_PROXY:-0}');
 });
