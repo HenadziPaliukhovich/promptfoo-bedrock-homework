@@ -1,7 +1,7 @@
 // The whole service as a real process, with a fake Ollama. No model needed.
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -380,6 +380,24 @@ test('backup and restore', async () => {
   service = await start();
   const { tickets } = (await service.request('GET', '/api/v1/tickets', { key })).body;
   assert.deepEqual(tickets.map(({ text }) => text), ['before the backup']);
+});
+
+test('a restore that fails half-way keeps the current database', async () => {
+  const service = await start();
+  await service.request('POST', '/api/v1/tickets', { key, body: { tickets: Array(100).fill({ text: 'a'.repeat(20_000) }) } });
+  const file = await admin('backup');
+  await service.request('POST', '/api/v1/tickets', { key, body: { tickets: [{ text: 'newest' }] } });
+  await service.stop();
+  // The largest file that the process may write is 500 KB: like a full disk.
+  const command = `ulimit -f 500; trap '' XFSZ; exec "$0" "$@"`;
+  await assert.rejects(
+    promisify(execFile)('bash', ['-c', command, process.execPath, ...NODE, join(root, 'src/admin.mjs'), 'restore', file], { env: environment() }),
+    /nothing was changed/,
+  );
+  const db = new DatabaseSync(join(folder, 'triage.db'));
+  assert.equal(db.prepare('SELECT count(*) AS n FROM tickets').get().n, 101);
+  db.close();
+  assert.ok(!existsSync(join(folder, 'triage.db.new')));
 });
 
 test('a wrong setting or a database of a newer version stops the start', async () => {

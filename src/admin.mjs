@@ -66,15 +66,25 @@ function restore(file) {
   }
   const target = join(dataDir, 'triage.db');
   if (resolve(source) === resolve(target)) fail('This is the current database.');
+  if (existsSync(target) && inUse(target)) fail('The database is in use. Stop the service first.');
+
+  // Copied completely before the current database is touched: the disk may be full.
+  const copy = `${target}.new`;
+  try {
+    copyFileSync(source, copy);
+  } catch (error) {
+    rmSync(copy, { force: true });
+    fail(`${source} cannot be copied, nothing was changed: ${error.message}`);
+  }
+
   if (existsSync(target)) {
-    if (inUse(target)) fail('The database is in use. Stop the service first.');
     const old = `${target}.before-restore-${Date.now()}`;
     // The -wal file belongs to the database: after a crash it holds the last changes.
     for (const suffix of ['', '-wal']) if (existsSync(target + suffix)) renameSync(target + suffix, old + suffix);
     rmSync(`${target}-shm`, { force: true });
     console.log(`The previous database is now ${old}. Delete it when you do not need it any more.`);
   }
-  copyFileSync(source, target);
+  renameSync(copy, target);
   openDb(dataDir).close(); // sets the file mode and runs migrations
   console.log(`Restored ${source}: ${content.tickets} tickets, ${content.reviewed} reviewed.`);
 }
