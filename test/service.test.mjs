@@ -296,6 +296,31 @@ test('a ticket that the model cannot answer does not block the others', async ()
   assert.equal((await request('POST', '/api/v1/tickets/1/retry', { key })).status, 409);
 });
 
+test('a model that fails on everything stops the queue instead of failing every ticket', async () => {
+  ollama.reply = () => ({ status: 500 });
+  const { request } = await start();
+  await request('POST', '/api/v1/tickets', { key, body: { tickets: Array.from({ length: 20 }, (_, i) => ({ text: `ticket ${i}` })) } });
+  const status = async () => (await request('GET', '/api/v1/status', { key })).body;
+  await until(async () => !(await status()).model.available);
+  const { failed, waiting, model } = await status();
+  assert.deepEqual({ failed, waiting }, { failed: 1, waiting: 19 });
+  assert.match(model.reason, /status 500/);
+  ollama.reply = byKeywords;
+  await request('POST', '/api/v1/queue/resume', { key });
+  await until(async () => (await status()).waiting === 0);
+  assert.equal((await status()).failed, 1);
+  assert.equal((await status()).model.available, true);
+});
+
+test('several bad tickets in a row do not stop the queue', async () => {
+  ollama.reply = (text) => (text.startsWith('poison') ? { status: 400 } : 'BUG/LOW');
+  const { request } = await start();
+  await request('POST', '/api/v1/tickets', { key, body: { tickets: ['poison 1', 'poison 2', 'poison 3', 'fine'].map((text) => ({ text })) } });
+  await until(async () => (await request('GET', '/api/v1/status', { key })).body.waiting === 0);
+  assert.equal((await request('GET', '/api/v1/tickets?status=failed', { key })).body.total, 3);
+  assert.equal((await request('GET', '/api/v1/status', { key })).body.model.available, true);
+});
+
 test('a decision made while the model works is kept', async () => {
   ollama.delay = 500;
   const { request } = await start();
