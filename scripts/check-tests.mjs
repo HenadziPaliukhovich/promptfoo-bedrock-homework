@@ -1,6 +1,7 @@
 // Offline check of the test sets: row shape, allowed labels, no duplicate
-// messages, and leakage (messages that already appear in prompt.txt).
-// Leakage fails the held-out set; in tests.csv it is known and only reported.
+// messages, and leakage (messages that already appear in a prompt).
+// Leakage fails the held-out set; tests.csv in prompt.txt is known and only
+// reported, and prompt-improved.txt must contain no test message at all.
 // Makes no model calls. Usage: node scripts/check-tests.mjs
 import { readFileSync } from 'node:fs';
 
@@ -11,13 +12,14 @@ const errors = [];
 const normalise = (text) =>
   ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
 
-const prompt = readFileSync('prompt.txt', 'utf8');
-const normalisedPrompt = normalise(prompt);
 // A message made only of punctuation ("...") is compared as is.
-const isInPrompt = (message) =>
+const isIn = (prompt, message) =>
   normalise(message).trim()
-    ? normalisedPrompt.includes(normalise(message))
+    ? normalise(prompt).includes(normalise(message))
     : prompt.includes(message);
+
+const prompt = readFileSync('prompt.txt', 'utf8');
+const improvedPrompt = readFileSync('prompt-improved.txt', 'utf8');
 
 function check(file) {
   const [header, ...rows] = readFileSync(file, 'utf8').trimEnd().split(/\r?\n/);
@@ -46,7 +48,10 @@ function check(file) {
     for (const label of [category, priority]) counts[label] = (counts[label] ?? 0) + 1;
   });
 
-  const leaked = messages.filter(({ message }) => isInPrompt(message));
+  for (const { where, message } of messages) {
+    if (isIn(improvedPrompt, message)) errors.push(`${where}: message appears in prompt-improved.txt`);
+  }
+  const leaked = messages.filter(({ message }) => isIn(prompt, message));
   console.log(`${file}: ${rows.length} tests, ${leaked.length} also in prompt.txt`, counts);
   return { seen, messages, leaked };
 }
