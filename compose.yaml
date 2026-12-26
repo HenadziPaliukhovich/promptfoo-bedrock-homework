@@ -59,8 +59,9 @@ services:
       OLLAMA_HOST: http://ollama:11434
       MODEL: ${TRIAGE_MODEL:-qwen3:4b-instruct-2507-q4_K_M}
     entrypoint: [/bin/sh, -c]
-    command: ['ollama show "$$MODEL" >/dev/null 2>&1 || ollama pull "$$MODEL"']
-    restart: on-failure:5
+    command: ['until ollama show "$$MODEL" >/dev/null 2>&1 || ollama pull "$$MODEL"; do sleep 60; done']
+    init: true
+    restart: on-failure
     logging: *logging
 
 volumes:

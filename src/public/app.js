@@ -166,6 +166,7 @@ function renderList() {
   const focused = document.activeElement?.dataset?.id;
   $('#rows').replaceChildren(...(page.tickets.length > 0 ? page.tickets.map(row) : [emptyList()]));
   if (focused) $(`.row[data-id="${focused}"]`)?.focus({ preventScroll: true });
+  $('.split').classList.toggle('empty-list', page.tickets.length === 0);
   $('#pages').hidden = page.total <= PAGE;
   $('#range').textContent = `${filter.offset + 1}–${Math.min(filter.offset + PAGE, page.total)} of ${page.total.toLocaleString()}`;
   $('#previous').disabled = filter.offset === 0;
@@ -225,6 +226,7 @@ function select(ticket, { open = false } = {}) {
   renderDetail();
   $('#detail').scrollTop = 0;
   $('.row[aria-current]')?.scrollIntoView({ block: 'nearest' });
+  if (open && matchMedia('(max-width: 860px)').matches) $('#detail').focus();
 }
 
 function choose(changes) {
@@ -245,7 +247,7 @@ function renderDetail() {
   const pane = $('#detail');
   if (!selected) {
     document.body.classList.remove('show-detail');
-    pane.replaceChildren(el('div', { class: 'empty' }, el('p', {}, page.total > 0 ? 'Select a ticket to read it.' : '')));
+    pane.replaceChildren(el('div', { class: 'empty' }, el('p', {}, 'Select a ticket to read it.')));
     return;
   }
   const ticket = selected;

@@ -304,7 +304,9 @@ export function createServer({ config, db, auth, tickets, classifier, log }) {
     pattern: new RegExp(`^${path.replace('/batches/:id', '/batches/([0-9a-f-]{36})').replace(':id', '(\\d{1,15})')}$`),
   }));
 
-  async function answer(request, url, headers, context) {
+  async function answer(request, headers, context) {
+    const url = URL.parse(request.url, 'http://localhost');
+    if (!url) throw invalid('The address is not valid.');
     if (['GET', 'HEAD'].includes(request.method) && Object.hasOwn(FILES, url.pathname)) {
       const { type, body } = FILES[url.pathname];
       headers['content-type'] = type;
@@ -339,7 +341,7 @@ export function createServer({ config, db, auth, tickets, classifier, log }) {
       ...(config.secure && { 'strict-transport-security': 'max-age=31536000' }),
     };
     try {
-      const { status = 200, body, headers: more, stream } = await answer(request, new URL(request.url, 'http://localhost'), headers, context);
+      const { status = 200, body, headers: more, stream } = await answer(request, headers, context);
       Object.assign(headers, more);
       if (stream) {
         response.writeHead(status, headers);
