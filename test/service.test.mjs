@@ -207,6 +207,17 @@ test('people sign in, change the password and sign out', async () => {
   assert.ok(Number(blocked.headers.get('retry-after')) > 0);
 });
 
+test('spaces around a name do not give more attempts', async () => {
+  await admin('user', 'add', 'anna');
+  const { request } = await start({ TRIAGE_TRUST_PROXY: '1' });
+  const statuses = [];
+  for (let i = 0; i < 24; i += 1) {
+    const name = `${' '.repeat(i)}anna`;
+    statuses.push((await request('POST', '/api/v1/login', { body: { name, password: 'wrong' }, headers: { 'x-forwarded-for': `10.0.0.${i}` } })).status);
+  }
+  assert.deepEqual(statuses, [...Array(20).fill(401), ...Array(4).fill(429)]);
+});
+
 test('a person corrects tickets, and the corrections become test cases', async () => {
   const { request } = await start();
   const add = async (text) => (await request('POST', '/api/v1/classify', { key, body: { text } })).body;
