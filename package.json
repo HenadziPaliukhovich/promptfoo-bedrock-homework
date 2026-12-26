@@ -15,6 +15,7 @@
     "eval:local:improved": "node scripts/eval-local.mjs promptfooconfig.local.improved.yaml",
     "summary": "node scripts/summary.mjs",
     "view": "promptfoo view",
+    "test": "node --test",
     "validate": "promptfoo validate && promptfoo validate -c promptfooconfig.holdout.yaml && promptfoo validate -c promptfooconfig.local.yaml && promptfoo validate -c promptfooconfig.local.improved.yaml && node scripts/check-tests.mjs"
   },
   "repository": {
