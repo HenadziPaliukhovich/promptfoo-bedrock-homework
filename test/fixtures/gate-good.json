@@ -1,0 +1,168 @@
+{
+ "results": {
+  "results": [
+   {
+    "provider": {
+     "id": "triage:test"
+    },
+    "prompt": {
+     "label": "{{user_message}}"
+    },
+    "vars": {
+     "user_message": "m0",
+     "expected_category": "BUG",
+     "expected_priority": "CRITICAL"
+    },
+    "response": {
+     "output": "{\"category\": \"BUG\", \"priority\": \"CRITICAL\"}",
+     "metadata": {
+      "confidence": 0.99,
+      "review": [
+       "uncertain"
+      ]
+     }
+    }
+   },
+   {
+    "provider": {
+     "id": "triage:test"
+    },
+    "prompt": {
+     "label": "{{user_message}}"
+    },
+    "vars": {
+     "user_message": "m1",
+     "expected_category": "BUG",
+     "expected_priority": "HIGH"
+    },
+    "response": {
+     "output": "{\"category\": \"BUG\", \"priority\": \"HIGH\"}",
+     "metadata": {
+      "confidence": 0.99,
+      "review": []
+     }
+    }
+   },
+   {
+    "provider": {
+     "id": "triage:test"
+    },
+    "prompt": {
+     "label": "{{user_message}}"
+    },
+    "vars": {
+     "user_message": "m2",
+     "expected_category": "BUG",
+     "expected_priority": "LOW"
+    },
+    "response": {
+     "output": "{\"category\": \"BUG\", \"priority\": \"LOW\"}",
+     "metadata": {
+      "confidence": 0.99,
+      "review": []
+     }
+    }
+   },
+   {
+    "provider": {
+     "id": "triage:test"
+    },
+    "prompt": {
+     "label": "{{user_message}}"
+    },
+    "vars": {
+     "user_message": "m3",
+     "expected_category": "BILLING",
+     "expected_priority": "CRITICAL"
+    },
+    "response": {
+     "output": "{\"category\": \"BILLING\", \"priority\": \"CRITICAL\"}",
+     "metadata": {
+      "confidence": 0.99,
+      "review": []
+     }
+    }
+   },
+   {
+    "provider": {
+     "id": "triage:test"
+    },
+    "prompt": {
+     "label": "{{user_message}}"
+    },
+    "vars": {
+     "user_message": "m4",
+     "expected_category": "BILLING",
+     "expected_priority": "HIGH"
+    },
+    "response": {
+     "output": "{\"category\": \"BILLING\", \"priority\": \"HIGH\"}",
+     "metadata": {
+      "confidence": 0.99,
+      "review": []
+     }
+    }
+   },
+   {
+    "provider": {
+     "id": "triage:test"
+    },
+    "prompt": {
+     "label": "{{user_message}}"
+    },
+    "vars": {
+     "user_message": "m5",
+     "expected_category": "BILLING",
+     "expected_priority": "LOW"
+    },
+    "response": {
+     "output": "{\"category\": \"BILLING\", \"priority\": \"LOW\"}",
+     "metadata": {
+      "confidence": 0.99,
+      "review": []
+     }
+    }
+   },
+   {
+    "provider": {
+     "id": "triage:test"
+    },
+    "prompt": {
+     "label": "{{user_message}}"
+    },
+    "vars": {
+     "user_message": "m6",
+     "expected_category": "FEATURE",
+     "expected_priority": "LOW"
+    },
+    "response": {
+     "output": "{\"category\": \"FEATURE\", \"priority\": \"LOW\"}",
+     "metadata": {
+      "confidence": 0.99,
+      "review": []
+     }
+    }
+   },
+   {
+    "provider": {
+     "id": "triage:test"
+    },
+    "prompt": {
+     "label": "{{user_message}}"
+    },
+    "vars": {
+     "user_message": "m7",
+     "expected_category": "QUESTION",
+     "expected_priority": "LOW"
+    },
+    "response": {
+     "output": "{\"category\": \"QUESTION\", \"priority\": \"LOW\"}",
+     "metadata": {
+      "confidence": 0.99,
+      "review": []
+     }
+    }
+   }
+  ]
+ }
+}

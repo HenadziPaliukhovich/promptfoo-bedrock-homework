@@ -1,0 +1,13 @@
+{
+  "answered": 100,
+  "both labels correct": 80,
+  "both labels correct, not sent to review": 80,
+  "sent to review": 30,
+  "category BUG found": 80,
+  "category BILLING found": 80,
+  "category FEATURE found": 80,
+  "category QUESTION found": 80,
+  "priority CRITICAL found": 80,
+  "priority HIGH found": 80,
+  "priority LOW found": 80
+}

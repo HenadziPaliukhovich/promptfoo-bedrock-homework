@@ -1,0 +1,18 @@
+description: "Classifier of the triage service, free local model (Ollama)"
+
+# The provider builds the messages itself from prompt-triage.txt.
+prompts:
+  - "{{user_message}}"
+
+providers:
+  - id: file://./scripts/triage-provider.mjs
+
+# Development set. The held-out sets run with this config too: npm run eval:triage
+tests: tests-dev.csv
+
+evaluateOptions:
+  maxConcurrency: 1
+
+# Exact JSON shape, both labels equal.
+defaultTest:
+  $ref: ./promptfooconfig.holdout.yaml#/defaultTest

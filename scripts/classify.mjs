@@ -1,6 +1,8 @@
 // Classifies support tickets with the project's prompt. See USAGE.
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { createClassifier } from '../src/classifier.mjs';
+import { modelConfig } from '../src/config.mjs';
 import { checkOllama, parseLabels, readProvider, root } from './lib.mjs';
 
 const USAGE = `Usage:
@@ -9,13 +11,15 @@ const USAGE = `Usage:
   cat tickets.txt | npm run -s classify       the same from stdin
 
 Options:
+  --details                   also print the probability of the answer and the reasons for a review
   --provider ollama|bedrock   default: ollama (local, free). bedrock is a paid call per ticket.
-  --prompt FILE               default: prompt-improved.txt for ollama, prompt.txt for bedrock`;
+  --prompt FILE               a prompt with {{user_message}} instead of the service's classifier;
+                              default for bedrock: prompt.txt`;
 
-// The provider settings are the ones the evals use. The local default prompt did
-// better on the held-out set (see README); on Bedrock only prompt.txt was measured.
+// Used with --prompt and on Bedrock. The settings are the ones the evals use.
+// Without these options the service's own classifier answers.
 const PROVIDERS = {
-  ollama: { config: 'promptfooconfig.local.yaml', prompt: 'prompt-improved.txt' },
+  ollama: { config: 'promptfooconfig.local.yaml' },
   bedrock: { config: 'promptfooconfig.yaml', prompt: 'prompt.txt' },
 };
 
@@ -32,6 +36,7 @@ try {
       file: { type: 'string' },
       provider: { type: 'string', default: 'ollama' },
       prompt: { type: 'string' },
+      details: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -60,30 +65,46 @@ const messages = (positionals.length === 1 ? positionals : read(values.file ?? 0
   .filter(Boolean);
 if (messages.length === 0) fail('There is no message to classify.');
 
-const defaults = PROVIDERS[values.provider];
-const promptFile = values.prompt ?? `${root}/${defaults.prompt}`;
-const template = read(promptFile);
-if (!template.includes('{{user_message}}')) fail(`${promptFile} has no {{user_message}} placeholder.`);
+// The service's classifier: the same code, prompt and checks as in the service.
+async function serviceClassifier() {
+  const classifier = createClassifier(modelConfig());
+  await classifier.check();
+  return async (message) => {
+    const { category, priority, confidence, review } = await classifier.classify(message);
+    return { category, priority, ...(values.details && { confidence, review }) };
+  };
+}
 
-const { id, config } = readProvider(defaults.config);
-if (values.provider === 'ollama') await checkOllama(id).catch((error) => fail(error.message));
-else console.error(`Sending ${messages.length} paid request(s) to ${id}`);
+// Any prompt file on a promptfoo provider.
+async function promptClassifier({ config: configFile, prompt }) {
+  const promptFile = values.prompt ?? `${root}/${prompt}`;
+  const template = read(promptFile);
+  if (!template.includes('{{user_message}}')) fail(`${promptFile} has no {{user_message}} placeholder.`);
+  const { id, config } = readProvider(configFile);
+  if (values.provider === 'ollama') await checkOllama(id);
+  else console.error(`Sending ${messages.length} paid request(s) to ${id}`);
 
-// Set before promptfoo loads. Tickets must not end up in its on-disk cache.
-process.env.PROMPTFOO_DISABLE_TELEMETRY ??= '1';
-process.env.PROMPTFOO_DISABLE_UPDATE ??= '1';
-process.env.PROMPTFOO_CACHE_ENABLED = 'false';
-const { loadApiProvider } = await import('promptfoo');
-const provider = await loadApiProvider(id, { options: { config } });
+  // Set before promptfoo loads. Tickets must not end up in its on-disk cache.
+  process.env.PROMPTFOO_DISABLE_TELEMETRY ??= '1';
+  process.env.PROMPTFOO_DISABLE_UPDATE ??= '1';
+  process.env.PROMPTFOO_CACHE_ENABLED = 'false';
+  const { loadApiProvider } = await import('promptfoo');
+  const provider = await loadApiProvider(id, { options: { config } });
+  return async (message) => {
+    const { output, error } = await provider.callApi(template.replaceAll('{{user_message}}', () => message));
+    if (error) throw new Error(error);
+    return parseLabels(output);
+  };
+}
+
+const ownPrompt = values.prompt !== undefined || values.provider !== 'ollama';
+if (values.details && ownPrompt) fail('--details works only with the default classifier.');
+const classify = await (ownPrompt ? promptClassifier(PROVIDERS[values.provider]) : serviceClassifier()).catch((error) => fail(error.message));
 
 let failed = 0;
 for (const message of messages) {
   try {
-    const { output, error } = await provider.callApi(
-      template.replaceAll('{{user_message}}', () => message),
-    );
-    if (error) throw new Error(error);
-    const labels = parseLabels(output);
+    const labels = await classify(message);
     // Several tickets: one JSON object per line, with the message to tell them apart.
     console.log(JSON.stringify(positionals.length === 1 ? labels : { message, ...labels }));
   } catch (error) {
