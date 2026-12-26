@@ -8,6 +8,7 @@
     "node": "^22.22.2 || ^24.15.0 || >=26"
   },
   "scripts": {
+    "classify": "node scripts/classify.mjs",
     "eval": "promptfoo eval",
     "eval:holdout": "promptfoo eval -c promptfooconfig.holdout.yaml",
     "eval:local": "node scripts/eval-local.mjs",
