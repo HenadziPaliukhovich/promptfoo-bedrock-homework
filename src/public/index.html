@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Ticket triage</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <noscript><p class="loading">Ticket triage needs JavaScript.</p></noscript>
+
+  <main id="login" class="login" hidden>
+    <form id="login-form" class="card">
+      <img src="/icon.svg" alt="" width="40" height="40">
+      <h1>Ticket triage</h1>
+      <div id="first-run" class="note" hidden>
+        <p><strong>There is no user yet.</strong> Create the first one on the server, then sign in here:</p>
+        <code>docker compose exec triage node src/admin.mjs user add YOUR-NAME</code>
+      </div>
+      <label>Name <input name="name" autocomplete="username" autocapitalize="none" required maxlength="200"></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required maxlength="200"></label>
+      <p class="error" role="alert" hidden></p>
+      <button class="primary">Sign in</button>
+    </form>
+  </main>
+
+  <div id="app" hidden>
+    <header class="top">
+      <div class="brand"><img src="/icon.svg" alt="" width="28" height="28"><h1>Ticket triage</h1></div>
+      <p id="queue" class="queue" role="status"></p>
+      <button id="import-open" class="primary" title="Shortcut: I">Add tickets</button>
+      <div class="menu">
+        <button id="user" class="quiet" aria-haspopup="true" aria-expanded="false"></button>
+        <div class="menu-items" hidden>
+          <button data-action="password">Change password</button>
+          <button data-action="help">Keyboard shortcuts</button>
+          <button data-action="logout">Sign out</button>
+        </div>
+      </div>
+    </header>
+
+    <p id="banner" class="banner" role="alert" hidden></p>
+
+    <div class="tools">
+      <nav class="tabs" aria-label="Tickets to show">
+        <button data-view="review">Needs review <span class="count" id="count-review"></span></button>
+        <button data-view="all">All <span class="count" id="count-all"></span></button>
+        <button data-view="reviewed">Reviewed <span class="count" id="count-reviewed"></span></button>
+      </nav>
+      <input id="q" type="search" placeholder="Search text or ID" aria-label="Search text or ID" maxlength="200">
+      <button id="filters-toggle" aria-expanded="false" aria-controls="filters">Filters</button>
+      <div id="filters" class="filters">
+        <select id="priority" aria-label="Priority">
+          <option value="">Any priority</option><option value="CRITICAL">Critical</option><option value="HIGH">High</option><option value="LOW">Low</option>
+        </select>
+        <select id="category" aria-label="Category">
+          <option value="">Any category</option><option value="BUG">Bug</option><option value="BILLING">Billing</option><option value="FEATURE">Feature</option><option value="QUESTION">Question</option>
+        </select>
+        <select id="days" aria-label="Period">
+          <option value="">Any time</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>
+        </select>
+        <select id="sort" aria-label="Order">
+          <option value="priority">Most urgent first</option><option value="newest">Newest first</option><option value="oldest">Oldest first</option>
+        </select>
+        <div class="menu">
+          <button id="export" aria-haspopup="true" aria-expanded="false">Export</button>
+          <div class="menu-items" hidden>
+            <a id="export-csv" download>These tickets as CSV</a>
+            <a href="/api/v1/test-cases.csv" download>Reviewed tickets as test cases</a>
+            <a href="/api/v1/test-cases.csv?only=corrected" download>Corrected tickets as test cases</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="split">
+      <section class="list" aria-label="Tickets">
+        <div id="rows"></div>
+        <div id="pages" class="pages" hidden>
+          <button id="previous">Previous</button><span id="range"></span><button id="next">Next</button>
+        </div>
+        <p id="accuracy" class="accuracy" hidden></p>
+      </section>
+      <section id="detail" class="detail" aria-label="Selected ticket" tabindex="-1"></section>
+    </div>
+  </div>
+
+  <dialog id="import" aria-labelledby="import-title">
+    <form method="dialog">
+      <h2 id="import-title">Add tickets</h2>
+      <div class="tabs" role="group" aria-label="Source">
+        <button type="button" data-source="paste">Paste text</button>
+        <button type="button" data-source="csv">CSV file</button>
+      </div>
+      <div data-panel="paste">
+        <label>Ticket text <textarea id="paste" rows="8" placeholder="Paste the customer's message"></textarea></label>
+        <label class="check"><input id="per-line" type="checkbox"> Each line is a separate ticket</label>
+      </div>
+      <div data-panel="csv" hidden>
+        <label class="drop" id="drop"><input id="file" type="file" accept=".csv,.tsv,.txt,text/csv"><span id="file-name">Choose a CSV file or drop it here</span></label>
+        <div id="columns" class="columns" hidden>
+          <label>Ticket text <select id="col-text"></select></label>
+          <label>Subject <select id="col-subject"></select></label>
+          <label>Ticket ID <select id="col-id"></select></label>
+          <label id="encoding-label" hidden>Encoding
+            <select id="encoding"><option value="windows-1252">Western European</option><option value="windows-1250">Central European</option><option value="windows-1251">Cyrillic</option></select>
+          </label>
+          <label class="check"><input id="has-header" type="checkbox" checked> The first row has the column names</label>
+        </div>
+      </div>
+      <div id="preview" class="preview" aria-live="polite"></div>
+      <p class="error" role="alert" hidden></p>
+      <div class="buttons"><button type="button" data-close>Cancel</button><button id="import-send" type="button" class="primary" disabled>Add</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="password" aria-labelledby="password-title">
+    <form id="password-form">
+      <h2 id="password-title">Change password</h2>
+      <label>Current password <input name="current" type="password" autocomplete="current-password" required maxlength="200"></label>
+      <label>New password <input name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></label>
+      <p class="hint">At least 10 characters. You stay signed in here and are signed out on other devices.</p>
+      <p class="error" role="alert" hidden></p>
+      <div class="buttons"><button type="button" data-close>Cancel</button><button class="primary">Change</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="help" aria-labelledby="help-title">
+    <h2 id="help-title">Keyboard shortcuts</h2>
+    <dl>
+      <dt><kbd>J</kbd> <kbd>K</kbd></dt><dd>Next and previous ticket</dd>
+      <dt><kbd>1</kbd> to <kbd>4</kbd></dt><dd>Bug, Billing, Feature, Question</dd>
+      <dt><kbd>C</kbd> <kbd>H</kbd> <kbd>L</kbd></dt><dd>Critical, High, Low</dd>
+      <dt><kbd>Enter</kbd></dt><dd>Save and go to the next ticket</dd>
+      <dt><kbd>/</kbd></dt><dd>Search</dd>
+      <dt><kbd>I</kbd></dt><dd>Add tickets</dd>
+      <dt><kbd>?</kbd></dt><dd>This list</dd>
+    </dl>
+    <div class="buttons"><button type="button" data-close>Close</button></div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
