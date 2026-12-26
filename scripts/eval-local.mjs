@@ -17,7 +17,12 @@ try {
 const name = basename(config, '.yaml').replace('promptfooconfig.', '');
 const outputs = (sets.length > 0 ? sets : ['tests.csv', 'tests-holdout.csv']).map((tests) => {
   const output = `${folder}/${name}-${basename(tests, '.csv')}.json`;
-  runEval(config, tests, output);
+  try {
+    runEval(config, tests, output);
+  } catch (error) {
+    console.error(error.message);
+    process.exit(2);
+  }
   return output;
 });
 const { status } = spawnSync(process.execPath, ['scripts/summary.mjs', ...outputs], { cwd: root, stdio: 'inherit' });

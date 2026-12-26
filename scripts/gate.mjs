@@ -15,8 +15,8 @@ let results;
 try {
   if (!values.from) {
     await createClassifier(modelConfig()).check();
-    // Tickets of real customers do not belong into promptfoo's own database.
-    runEval('promptfooconfig.triage.yaml', values.tests, file, { keep: values.tests === 'tests-dev.csv' });
+    // Any other set may have tickets of real customers.
+    runEval('promptfooconfig.triage.yaml', values.tests, file, { customers: values.tests !== 'tests-dev.csv' });
   }
   results = [...readResults(file).values()].flat();
 } catch (error) {
