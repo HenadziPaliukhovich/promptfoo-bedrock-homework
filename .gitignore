@@ -4,3 +4,4 @@ node_modules/
 .promptfoo/
 *.pem
 *.key
+results/

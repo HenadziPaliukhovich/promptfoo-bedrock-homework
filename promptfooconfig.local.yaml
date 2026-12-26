@@ -1,0 +1,27 @@
+description: "Support Bot Eval, free local model (Ollama)"
+
+# Same prompt and tests as the main config, but a local model instead of Bedrock.
+# Its results say nothing about Claude Haiku 4.5.
+prompts:
+  $ref: ./promptfooconfig.yaml#/prompts
+
+providers:
+  - id: ollama:chat:qwen3:4b-instruct-2507-q4_K_M
+    config:
+      temperature: 0
+      seed: 1
+      num_ctx: 4096
+      num_predict: 100
+      # Report a ticket that does not fit into num_ctx instead of cutting it.
+      truncate: false
+
+# The held-out set runs with this config too: -t tests-holdout.csv
+tests: tests.csv
+
+# Requests run one by one: a CPU-only machine gains nothing from parallel ones.
+evaluateOptions:
+  maxConcurrency: 1
+
+# Strict assertions of the held-out config: exact JSON shape, both labels equal.
+defaultTest:
+  $ref: ./promptfooconfig.holdout.yaml#/defaultTest

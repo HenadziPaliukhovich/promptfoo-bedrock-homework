@@ -10,8 +10,10 @@
   "scripts": {
     "eval": "promptfoo eval",
     "eval:holdout": "promptfoo eval -c promptfooconfig.holdout.yaml",
+    "eval:local": "node scripts/eval-local.mjs",
+    "summary": "node scripts/summary.mjs",
     "view": "promptfoo view",
-    "validate": "promptfoo validate && promptfoo validate -c promptfooconfig.holdout.yaml && node scripts/check-tests.mjs"
+    "validate": "promptfoo validate && promptfoo validate -c promptfooconfig.holdout.yaml && promptfoo validate -c promptfooconfig.local.yaml && node scripts/check-tests.mjs"
   },
   "repository": {
     "type": "git",
@@ -22,6 +24,7 @@
   },
   "homepage": "https://github.com/HenadziPaliukhovich/promptfoo-bedrock-homework#readme",
   "dependencies": {
+    "js-yaml": "^5.5.0",
     "promptfoo": "^0.128.0"
   },
   "overrides": {
