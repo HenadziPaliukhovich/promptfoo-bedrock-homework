@@ -4,7 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Goal
 
-Evaluate an AI Support Classifier using Promptfoo and corporate Amazon Bedrock Claude.
+1. A small self-hosted ticket triage service that uses a free local model (`src/`).
+2. The homework it grew from: evaluate an AI Support Classifier using Promptfoo and corporate Amazon Bedrock Claude.
 
 ## Project Overview
 
@@ -20,11 +21,23 @@ This is a **Promptfoo evaluation project** that tests an AI support ticket class
 
 - `prompt.txt` — The prompt under test (the LLM prompt for the support classifier).
 
-- `prompt-improved.txt` — Prompt that follows `homework_requirements.md`, default of `npm run classify`. `prompt.txt` and `tests.csv` are the submitted homework: keep them unchanged.
+- `prompt-improved.txt` — First prompt that follows `homework_requirements.md`; kept for comparison.
+
+- `prompt.txt`, `tests.csv` and `promptfooconfig.yaml` are the submitted homework: keep them unchanged.
+
+- `prompt-triage.txt` — The prompt of the service and of `npm run classify`. Tune it on `tests-dev.csv` only, then run `npm run gate`.
+
+- `tests-dev.csv` — Development set for the triage prompt and the review rules.
+
+- `tests-holdout-2.csv` — Second held-out set. The same rules as for `tests-holdout.csv`: only for a final measurement, never for tuning.
+
+- `quality-gate.json` — Limits of `npm run gate`. Do not lower them to get a change through; explain the regression first.
+
+- `src/` — The service. `classifier.mjs` is the one classification core for service, CLI and evaluation. No npm dependencies at run time. `db.mjs`: never change a released migration, add a new step.
 
 - `promptfooconfig.local.yaml`, `promptfooconfig.local.improved.yaml` — The two prompts on a free local Ollama model. Never report these results as Bedrock results.
 
-- `scripts/` — `classify`, `eval-local`, `summary` and the offline check; tested in `test/` against a fake Ollama server.
+- `scripts/` — `classify`, `eval-local`, `summary`, `gate` and the offline check. Everything is tested in `test/` against a fake Ollama server.
 
 - `promptfooconfig.yaml` — Promptfoo configuration, Bedrock provider settings, and assertion configuration.
 
@@ -35,7 +48,15 @@ This is a **Promptfoo evaluation project** that tests an AI support ticket class
 npm run -s classify -- "message"
 npm run eval:local
 npm run eval:local:improved
-npm run validate && npm test
+npm run eval:triage          # the service's classifier on the final sets
+npm run gate                 # the service's classifier on tests-dev.csv, fails on regression
+npm run validate && npm test # CHROME_PATH=... for the test of the web page
+```
+
+**The service without a model:**
+```bash
+node test/fake-ollama.mjs 11435
+OLLAMA_BASE_URL=http://127.0.0.1:11435 npm start
 ```
 
 **Run the evaluation on Bedrock (paid):**
@@ -64,6 +85,11 @@ promptfoo view
 - **Push and PRs:** require explicit approval before proceeding.
 - **After completing a task:** propose a commit message and wait for approval.
 - **Root-cause first:** do not change expected CSV values merely to make an evaluation pass; analyze failures first.
+
+## Service Rules
+
+- Ticket text is personal data from strangers: never log it, never put it into an error message, never insert it as HTML.
+- Never report results of the local model as Bedrock results or the other way round.
 
 ## Bedrock Safety
 

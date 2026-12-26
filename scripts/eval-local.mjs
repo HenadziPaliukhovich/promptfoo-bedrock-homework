@@ -1,21 +1,11 @@
-// Runs both test sets on the local model and prints the summary. No paid calls.
-// Usage: node scripts/eval-local.mjs [promptfoo config] [output folder]
+// Runs test sets on the local model and prints the summary. No paid calls.
+// Usage: node scripts/eval-local.mjs [promptfoo config] [output folder] [test sets]
 import { spawnSync } from 'node:child_process';
 import { basename } from 'node:path';
-import { checkOllama, readProvider, root } from './lib.mjs';
+import { checkOllama, readProvider, root, runEval } from './lib.mjs';
 
-const [config = 'promptfooconfig.local.yaml', folder = 'results'] = process.argv.slice(2);
+const [config = 'promptfooconfig.local.yaml', folder = 'results', ...sets] = process.argv.slice(2);
 const { id } = readProvider('promptfooconfig.local.yaml');
-
-function run(script, args) {
-  const { status } = spawnSync(process.execPath, [script, ...args], {
-    cwd: root,
-    stdio: 'inherit',
-    // Wrong answers are the result here, not a failure of the command.
-    env: { ...process.env, PROMPTFOO_FAILED_TEST_EXIT_CODE: '0' },
-  });
-  if (status !== 0) process.exit(status ?? 1);
-}
 
 try {
   await checkOllama(id);
@@ -25,11 +15,10 @@ try {
 }
 
 const name = basename(config, '.yaml').replace('promptfooconfig.', '');
-const outputs = ['tests.csv', 'tests-holdout.csv'].map((tests) => {
+const outputs = (sets.length > 0 ? sets : ['tests.csv', 'tests-holdout.csv']).map((tests) => {
   const output = `${folder}/${name}-${basename(tests, '.csv')}.json`;
-  run('node_modules/promptfoo/dist/src/entrypoint.js', [
-    'eval', '-c', config, '-t', tests, '-o', output, '--no-cache', '--no-share', '--no-table',
-  ]);
+  runEval(config, tests, output);
   return output;
 });
-run('scripts/summary.mjs', outputs);
+const { status } = spawnSync(process.execPath, ['scripts/summary.mjs', ...outputs], { cwd: root, stdio: 'inherit' });
+process.exitCode = status ?? 1;

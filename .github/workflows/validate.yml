@@ -11,6 +11,10 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # The oldest supported version and the one in the Dockerfile.
+        node: [22.22.2, 24]
     env:
       PROMPTFOO_DISABLE_TELEMETRY: '1'
       PROMPTFOO_DISABLE_UPDATE: '1'
@@ -18,9 +22,25 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci --ignore-scripts
       # No model calls, no AWS credentials: the tests use a fake local server.
       - run: npm run validate
+      # Includes the web page in the Chrome that the runner has.
       - run: npm test
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose config --quiet
+      - run: TRIAGE_DOMAIN=example.com docker compose -f compose.yaml -f compose.https.yaml config --quiet
+      - run: docker build -t triage .
+      - name: Start the image the way compose does
+        run: |
+          docker run -d --name triage --read-only --cap-drop ALL --tmpfs /tmp -v data:/data triage
+          timeout 60 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" triage)" = healthy ]; do sleep 1; done'
+          docker exec triage node src/admin.mjs user add ci
+          docker stop triage
+          test "$(docker inspect -f '{{.State.ExitCode}}' triage)" = 0

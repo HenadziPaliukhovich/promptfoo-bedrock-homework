@@ -1,7 +1,6 @@
 // Prints accuracy and confusion tables from promptfoo's JSON output.
 // Usage: npm run summary -- results/a.json [results/b.json ...]
-import { readFileSync } from 'node:fs';
-import { CATEGORIES, parseLabels, PRIORITIES } from './lib.mjs';
+import { CATEGORIES, isRight, PRIORITIES, readResults } from './lib.mjs';
 
 const INVALID = 'invalid';
 
@@ -31,7 +30,7 @@ function summarise(title, all) {
   const results = all.filter((result) => !result.providerError);
   const errors = all.filter((result) => result.providerError);
   const right = (key) => results.filter(({ expected, actual }) => actual?.[key] === expected[key]);
-  const both = right('category').filter(({ expected, actual }) => actual.priority === expected.priority);
+  const both = results.filter(isRight);
 
   console.log(`\n## ${title}\n`);
   if (errors.length > 0) {
@@ -45,30 +44,25 @@ function summarise(title, all) {
   console.log(`\nCategory\n\n${confusion(results, 'category', CATEGORIES)}`);
   console.log(`\nPriority\n\n${confusion(results, 'priority', PRIORITIES)}`);
 
+  // Only the service's classifier says which answers a person should check.
   const wrong = results.filter((result) => !both.includes(result));
+  if (results.some(({ review }) => review)) {
+    const flagged = results.filter(({ review }) => review?.length > 0);
+    const flaggedWrong = flagged.filter((result) => !both.includes(result)).length;
+    const passed = results.length - flagged.length;
+    console.log('\nReview\n');
+    console.log(`Sent to a person:           ${share(flagged.length, results.length)}`);
+    console.log(`Wrong answers caught there: ${share(flaggedWrong, wrong.length)}`);
+    console.log(`Correct among the others:   ${share(passed - (wrong.length - flaggedWrong), passed)}`);
+  }
+
   if (wrong.length > 0) console.log('\nWrong answers\n');
-  for (const { message, expected, actual, invalid } of wrong) {
+  for (const { message, expected, actual, invalid, review } of wrong) {
     const text = message.length > 90 ? `${message.slice(0, 89)}…` : message;
     const answer = actual ? `${actual.category}/${actual.priority}` : invalid;
-    console.log(`- ${text}\n  expected ${expected.category}/${expected.priority}, got ${answer}`);
+    console.log(`- ${text}\n  expected ${expected.category}/${expected.priority}, got ${answer}${review?.length > 0 ? `, sent to review (${review.join(', ')})` : ''}`);
   }
   return errors.length;
-}
-
-function toResult({ vars, response, error }) {
-  const result = {
-    message: vars.user_message,
-    expected: { category: vars.expected_category, priority: vars.expected_priority },
-  };
-  // A failed assertion also sets "error"; only a missing output means a failed request.
-  if (response?.output === undefined || response.output === null) {
-    return { ...result, providerError: response?.error ?? error ?? 'no output' };
-  }
-  try {
-    return { ...result, actual: parseLabels(response.output) };
-  } catch (parseError) {
-    return { ...result, invalid: parseError.message };
-  }
 }
 
 const files = process.argv.slice(2);
@@ -79,17 +73,15 @@ if (files.length === 0) {
 
 let failedRequests = 0;
 for (const file of files) {
-  let rows;
+  let groups;
   try {
-    rows = JSON.parse(readFileSync(file, 'utf8')).results.results;
+    groups = readResults(file);
   } catch (error) {
-    console.error(`${file} is not a promptfoo JSON output: ${error.message}`);
+    console.error(error.message);
     process.exit(2);
   }
-  // One block per model and prompt.
-  const groups = Map.groupBy(rows, ({ provider, prompt }) => `${provider.label || provider.id}, ${prompt.label.split(':')[0]}`);
   for (const [name, group] of groups) {
-    failedRequests += summarise(`${file}: ${name}`, group.map(toResult));
+    failedRequests += summarise(`${file}: ${name}`, group);
   }
 }
 process.exitCode = failedRequests > 0 ? 1 : 0;

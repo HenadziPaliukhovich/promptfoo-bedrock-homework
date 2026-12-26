@@ -1,7 +1,7 @@
 // Offline check of the test sets: row shape, allowed labels, no duplicate
 // messages, and leakage (messages that already appear in a prompt).
-// Leakage fails the held-out set; tests.csv in prompt.txt is known and only
-// reported, and prompt-improved.txt must contain no test message at all.
+// tests.csv in prompt.txt is known and only reported; any other test message in
+// any prompt fails, and so does a message that is in two sets.
 // Makes no model calls. Usage: node scripts/check-tests.mjs
 import { readFileSync } from 'node:fs';
 
@@ -12,14 +12,18 @@ const errors = [];
 const normalise = (text) =>
   ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
 
-// A message made only of punctuation ("...") is compared as is.
-const isIn = (prompt, message) =>
-  normalise(message).trim()
-    ? normalise(prompt).includes(normalise(message))
-    : prompt.includes(message);
+// A message made only of punctuation ("...") is compared as is. A message of one
+// word ("Crash") is in every text about crashes, so it counts only as an example of
+// its own: in quotes, in tags or as a whole line.
+function isIn(prompt, message) {
+  const words = normalise(message);
+  if (!words.trim()) return prompt.includes(message);
+  if (words.trim().includes(' ')) return normalise(prompt).includes(words);
+  return prompt.split(/["<>\n]|: /).some((part) => normalise(part) === words);
+}
 
 const prompt = readFileSync('prompt.txt', 'utf8');
-const improvedPrompt = readFileSync('prompt-improved.txt', 'utf8');
+const cleanPrompts = ['prompt-improved.txt', 'prompt-triage.txt'].map((file) => [file, readFileSync(file, 'utf8')]);
 
 function check(file) {
   const [header, ...rows] = readFileSync(file, 'utf8').trimEnd().split(/\r?\n/);
@@ -49,19 +53,25 @@ function check(file) {
   });
 
   for (const { where, message } of messages) {
-    if (isIn(improvedPrompt, message)) errors.push(`${where}: message appears in prompt-improved.txt`);
+    for (const [name, text] of cleanPrompts) {
+      if (isIn(text, message)) errors.push(`${where}: message appears in ${name}`);
+    }
   }
   const leaked = messages.filter(({ message }) => isIn(prompt, message));
   console.log(`${file}: ${rows.length} tests, ${leaked.length} also in prompt.txt`, counts);
-  return { seen, messages, leaked };
+  return { file, seen, messages, leaked };
 }
 
 const main = check('tests.csv');
-const holdout = check('tests-holdout.csv');
+const others = ['tests-holdout.csv', 'tests-dev.csv', 'tests-holdout-2.csv'].map(check);
 
-for (const { where } of holdout.leaked) errors.push(`${where}: message appears in prompt.txt`);
-for (const { where, key } of holdout.messages) {
-  if (main.seen.has(key)) errors.push(`${where}: message appears in tests.csv`);
+const files = new Map([...main.seen].map((key) => [key, 'tests.csv']));
+for (const { file, leaked, messages } of others) {
+  for (const { where } of leaked) errors.push(`${where}: message appears in prompt.txt`);
+  for (const { where, key } of messages) {
+    if ((files.get(key) ?? file) !== file) errors.push(`${where}: message appears in ${files.get(key)}`);
+    files.set(key, file);
+  }
 }
 
 if (errors.length > 0) {

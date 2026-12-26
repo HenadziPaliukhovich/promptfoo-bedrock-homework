@@ -1,13 +1,15 @@
 {
   "name": "promptfoo-bedrock-homework",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Promptfoo evaluation of a support ticket classifier on AWS Bedrock",
+  "description": "Self-hosted support ticket triage with a local language model, and the promptfoo evaluation behind it",
   "license": "MIT",
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26"
   },
   "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/main.mjs",
+    "admin": "node --disable-warning=ExperimentalWarning src/admin.mjs",
     "classify": "node scripts/classify.mjs",
     "eval": "promptfoo eval",
     "eval:holdout": "promptfoo eval -c promptfooconfig.holdout.yaml",
@@ -15,8 +17,10 @@
     "eval:local:improved": "node scripts/eval-local.mjs promptfooconfig.local.improved.yaml",
     "summary": "node scripts/summary.mjs",
     "view": "promptfoo view",
-    "test": "node --test",
-    "validate": "promptfoo validate && promptfoo validate -c promptfooconfig.holdout.yaml && promptfoo validate -c promptfooconfig.local.yaml && promptfoo validate -c promptfooconfig.local.improved.yaml && node scripts/check-tests.mjs"
+    "test": "node --disable-warning=ExperimentalWarning --test 'test/*.test.mjs'",
+    "validate": "promptfoo validate && promptfoo validate -c promptfooconfig.holdout.yaml && promptfoo validate -c promptfooconfig.local.yaml && promptfoo validate -c promptfooconfig.local.improved.yaml && promptfoo validate -c promptfooconfig.triage.yaml && node scripts/check-tests.mjs",
+    "gate": "node scripts/gate.mjs",
+    "eval:triage": "node scripts/eval-local.mjs promptfooconfig.triage.yaml results tests.csv tests-holdout.csv tests-holdout-2.csv"
   },
   "repository": {
     "type": "git",
@@ -26,8 +30,9 @@
     "url": "https://github.com/HenadziPaliukhovich/promptfoo-bedrock-homework/issues"
   },
   "homepage": "https://github.com/HenadziPaliukhovich/promptfoo-bedrock-homework#readme",
-  "dependencies": {
+  "devDependencies": {
     "js-yaml": "^5.5.0",
+    "playwright-core": "^1.62.1",
     "promptfoo": "^0.128.0"
   },
   "overrides": {

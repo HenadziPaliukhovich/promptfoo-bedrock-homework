@@ -1,0 +1,7 @@
+{$TRIAGE_DOMAIN} {
+	encode
+	reverse_proxy triage:8080 {
+		# The service trusts the last address in this header, so send only the real one.
+		header_up X-Forwarded-For {remote_host}
+	}
+}
