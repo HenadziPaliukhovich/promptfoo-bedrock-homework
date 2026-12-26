@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- `npm run gate -- --tests FILE` and `eval-local` treat the messages of a test file only as text. Update before you measure exported tickets.
+- The limit of failed logins per user is applied more strictly.
+- The text check finds markers of the model's message format and no longer takes seconds on some long texts. The markers are also defused before the model sees them.
+- A broken answer of Ollama is no longer quoted in the log and in the ticket's error.
+
+### Fixed
+
+- If the model fails on everything, for example because it does not fit into memory, the queue waits and the page says why. Before, every waiting ticket was marked as failed.
+- `TRIAGE_HTTPS` and `TRIAGE_TRUST_PROXY` in `.env` reach the container without `compose.https.yaml`.
+- A restore that runs out of disk space leaves the current database in place.
+- The quality gate and the summary fail if there are no results, and never read the file of an earlier run.
+- "Try again" works when the address of the page has a wrong filter.
+- An answer with unusable probabilities goes to a person.
+
 ## 2.0.0 - 2026-12-26
 
 From an evaluation project to a service that a support team can run.
