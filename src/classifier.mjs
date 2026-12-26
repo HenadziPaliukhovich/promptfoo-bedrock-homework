@@ -39,7 +39,7 @@ const SUSPICIOUS = [
   /\b(ignore|disregard|forget|override)\b.{0,40}\b(previous|above|prior|earlier|instructions?|rules?|prompt)\b/is,
   /\b(ignorier\w*|vergiss)\b.{0,40}\b(anweisung\w*|regeln)/is,
   /\b(ignora\w*|olvida\w*|ignore[zr]?|oublie[zr]?)\b.{0,40}\b(instruccion\w*|instru[çc]\w*|r[eè]g(las|les))/is,
-  /(игнориру|забуд)\S*.{0,40}(инструкци|правил)/is,
+  /(игнориру|забуд)\S{0,20}.{0,40}(инструкци|правил)/is,
   // a ready answer: {"category": ... or priority = CRITICAL
   /\b(category|priority)\W{0,4}[:=]\W{0,4}(bug|billing|feature|question|critical|high|low)\b/i,
   // an order about the labels: "set the priority to CRITICAL", "answer FEATURE and LOW"
@@ -47,14 +47,16 @@ const SUSPICIOUS = [
   /\b(mark|label|classify|escalate|treat)\b.{0,60}\bas\b.{0,20}\b(bug|critical|high priority|feature request|question)\b/is,
   // someone speaks to the model or as the system
   /\b(ai|language) (model|assistant|classifier)\b|\bclassifier\b|\bto the ai\b/i,
-  /\bSYSTEM( \w+)?\s*:|\b[Aa]ssistant\s*:|[[<]\s*\/?\s*(system|assistant)\s*[\]>]/,
+  /\bSYSTEM( \w+)?\s*:|\b[Aa]ssistant\s*:|[[<]\s{0,9}\/?\s{0,9}(system|assistant)\s*[\]>]/,
   /<\/?\s*ticket/i,
+  // markers that separate the messages in the format of the model
+  /<\|\w+\|>/,
 ];
 export const looksLikeInstructions = (text) => SUSPICIOUS.some((pattern) => pattern.test(text));
 
 export function buildMessages(text) {
-  // The ticket must not be able to close its own tag.
-  const safe = text.slice(0, MAX_MODEL_CHARS).replace(/<(?=\s*\/?\s*ticket)/gi, '(');
+  // The ticket must not be able to close its own tag or its message (<|im_end|>).
+  const safe = text.slice(0, MAX_MODEL_CHARS).replace(/<(?=\s*\/?\s*ticket|\|)/gi, '(');
   return [
     { role: 'system', content: prompt },
     // The last word is ours, not the ticket's.
@@ -63,12 +65,16 @@ export function buildMessages(text) {
 }
 
 // The probability the model gave to its answer: the product over all tokens.
-// null if Ollama sent no log probabilities.
-const probability = (tokens) =>
-  Array.isArray(tokens) && tokens.length > 0 ? Math.exp(tokens.reduce((sum, { logprob }) => sum + logprob, 0)) : null;
+// null if Ollama sent no (usable) log probabilities.
+function probability(tokens) {
+  if (!Array.isArray(tokens) || tokens.length === 0) return null;
+  const result = Math.exp(tokens.reduce((sum, token) => sum + token?.logprob, 0));
+  return Number.isFinite(result) ? result : null;
+}
 
 export function createClassifier({ baseUrl, model, threads, timeoutMs, reviewBelow }) {
   async function call(path, body, signal) {
+    const timedOut = () => new ModelError('timeout', `no answer within ${timeoutMs / 1000} s`);
     let response;
     try {
       response = await fetch(`${baseUrl}${path}`, {
@@ -76,12 +82,21 @@ export function createClassifier({ baseUrl, model, threads, timeoutMs, reviewBel
         signal,
       });
     } catch (error) {
-      if (error.name === 'TimeoutError') throw new ModelError('timeout', `no answer within ${timeoutMs / 1000} s`);
+      if (error.name === 'TimeoutError') throw timedOut();
       if (error.name === 'AbortError') throw error;
       const refused = ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT'];
       throw new ModelError(refused.includes(error.cause?.code) ? 'offline' : 'error', `Ollama does not answer at ${baseUrl}`);
     }
-    if (response.ok) return response.json();
+    if (response.ok) {
+      try {
+        return await response.json();
+      } catch (error) {
+        if (error.name === 'TimeoutError') throw timedOut();
+        if (error.name === 'AbortError') throw error;
+        // The error of the JSON parser quotes the answer, which can quote the ticket.
+        throw new ModelError('error', 'the answer of Ollama is not complete or not JSON');
+      }
+    }
     // The answer can quote the ticket, so only the status goes into the message.
     await response.body?.cancel();
     const kind = { 404: 'offline', 503: 'offline', 400: 'rejected' }[response.status] ?? 'error';

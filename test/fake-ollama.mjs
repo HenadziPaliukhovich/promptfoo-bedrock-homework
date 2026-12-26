@@ -21,7 +21,7 @@ const encode = (labels) => {
 };
 
 // reply(ticket, format) returns "CATEGORY/PRIORITY", or { answer, sure }, or { status }.
-// "raw" replaces the content of the message.
+// "raw" replaces the content of the message, "body" the whole answer of the server.
 export async function startFakeOllama({ port = 0, delay = 0, reply = byKeywords } = {}) {
   const fake = { requests: [], models: [{ name: DEFAULT_MODEL }], reply, delay };
   const server = createServer(async (request, response) => {
@@ -35,6 +35,7 @@ export async function startFakeOllama({ port = 0, delay = 0, reply = byKeywords 
     let result = fake.reply(ticket, parsed.format);
     if (typeof result === 'string') result = { answer: result, sure: 0.999 };
     if (result.status) return response.writeHead(result.status).end(JSON.stringify({ error: `about ${ticket}` }));
+    if (result.body !== undefined) return response.end(typeof result.body === 'string' ? result.body : JSON.stringify(result.body));
     // With a format the answer is JSON, as from the real Ollama.
     const content = result.raw ?? (parsed.format ? JSON.stringify(encode(result.answer)) : encode(result.answer));
     return response.end(
