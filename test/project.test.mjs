@@ -1,12 +1,14 @@
 // Runs the real commands against a fake Ollama server: no model, no network.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { parseLabels, readProvider, root } from '../scripts/lib.mjs';
+import { load } from 'js-yaml';
+import { parseLabels, readProvider, readResults, root } from '../scripts/lib.mjs';
+import { TEST_CASE_HEADER, testCaseLine } from '../src/csv.mjs';
 
 const MODEL = readProvider('promptfooconfig.local.yaml').id.replace('ollama:chat:', '');
 const BUG = '{"category": "BUG", "priority": "HIGH"}';
@@ -184,4 +186,37 @@ test('the quality gate passes good results and fails bad ones', async () => {
   assert.match(bad.stdout, /ok {3}category BUG found: 100\.0%/);
 
   assert.equal((await run('scripts/gate.mjs', ['--from', 'package.json'])).code, 2);
+  const nothing = join(home, 'nothing.json');
+  writeFileSync(nothing, '{"results": {"results": []}}');
+  assert.equal((await run('scripts/gate.mjs', ['--from', nothing])).code, 2, 'no results are not good results');
+});
+
+test('tickets of customers are measured as they are, never run', async () => {
+  requests.length = 0;
+  const secret = join(home, 'secret.txt');
+  writeFileSync(secret, 'content of the file');
+  const texts = [
+    'The {{name}} placeholder is broken',
+    '{{ 7 * 7 }} items are missing',
+    `file://${secret}`,
+    '{% if %} "quoted", ü',
+  ];
+  const tests = join(home, 'my-tickets.csv');
+  writeFileSync(tests, TEST_CASE_HEADER + texts.map((text) => testCaseLine({ text, category: 'BUG', priority: 'HIGH' })).join(''));
+  const output = join(home, 'my.json');
+  const { stdout, stderr } = await run('scripts/gate.mjs', ['--tests', tests, '--output', output]);
+  assert.match(stdout, /ok {3}both labels correct: 100\.0%/, stdout + stderr);
+  assert.deepEqual(requests.map(({ messages }) => /<ticket>(.*)<\/ticket>/s.exec(messages[1].content)[1]), texts);
+  assert.deepEqual([...readResults(output).values()].flat().map(({ message }) => message), texts);
+
+  const refused = await run('scripts/eval-local.mjs', ['promptfooconfig.triage.yaml', home, tests]);
+  assert.equal(refused.code, 2);
+  assert.match(refused.stderr, /npm run gate/);
+  assert.equal(requests.length, texts.length);
+});
+
+test('compose passes every setting of a reverse proxy to the service', () => {
+  const { environment } = load(readFileSync(join(root, 'compose.yaml'), 'utf8')).services.triage;
+  assert.equal(environment.TRIAGE_HTTPS, '${TRIAGE_HTTPS:-0}');
+  assert.equal(environment.TRIAGE_TRUST_PROXY, '${TRIAGE_TRUST_PROXY:-0}');
 });

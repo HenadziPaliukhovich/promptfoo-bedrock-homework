@@ -25,7 +25,7 @@ Tickets and passwords must not travel unencrypted. On a server with a public nam
 
 Caddy gets and renews the certificate. To avoid typing both files each time, add `COMPOSE_FILE=compose.yaml:compose.https.yaml` to `.env`.
 
-With another reverse proxy: forward to `127.0.0.1:8080`, set `TRIAGE_HTTPS=1` and `TRIAGE_TRUST_PROXY=1`, and make the proxy **overwrite or append to** `X-Forwarded-For`; its last entry is used to limit failed logins. Allow request times of 130 seconds.
+With another reverse proxy: forward to `127.0.0.1:8080`, set `TRIAGE_HTTPS=1` and `TRIAGE_TRUST_PROXY=1` in `.env`, and make the proxy **overwrite or append to** `X-Forwarded-For`; its last entry is used to limit failed logins. Allow request times of 130 seconds.
 
 ## Users and keys
 
@@ -92,7 +92,7 @@ The database is migrated at the start. A newer database is refused by an older p
 - Ticket text stays on your server: the model runs in the `ollama` container and nothing is sent to a cloud. Everybody with a user or a key can read all tickets.
 - The log has times, routes, IDs, labels and names of users and keys, but no ticket text, search words or passwords.
 - Tickets older than `TRIAGE_RETENTION_DAYS` are deleted and overwritten in the file. **Backups still contain them** until they rotate out, by default 7 days later; the same is true for a ticket that you delete by hand.
-- Exported test cases contain the customers' words. Remove personal data before you commit them.
+- Exported test cases contain the customers' words. Remove personal data before you commit them, and measure them only with `npm run gate -- --tests FILE`: promptfoo itself treats text such as `{{...}}` and `file://...` in a test file as instructions.
 
 ## When something is wrong
 
@@ -100,7 +100,7 @@ The database is migrated at the start. A newer database is refused by an older p
 |---|---|
 | "The model is not available" | `docker compose ps`, then `docker compose logs ollama model`. Tickets wait and continue by themselves. |
 | Tickets take very long | The CPU is busy: set `TRIAGE_MODEL_THREADS` below the number of cores. The first ticket after a pause takes longer because the model is loaded. |
-| A ticket is "not classified" | The model failed three times. Label it by hand or press "Try again"; the log has the reason under its number. |
+| A ticket is "not classified" | The model failed three times. Label it by hand or press "Try again"; the log has the reason under its number. If the model fails on everything, only the first ticket fails and the rest waits. |
 | Nobody can sign in | `user reset NAME`, see above. |
 
 `docker compose logs triage` prints one JSON object per line. For monitoring use `/healthz` and `/readyz`.

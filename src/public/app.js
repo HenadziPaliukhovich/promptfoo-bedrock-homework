@@ -681,5 +681,9 @@ document.addEventListener('keydown', (event) => {
 
 showApp().catch((error) => {
   if (error.status === 401) return;
-  document.body.replaceChildren(el('p', { class: 'loading' }, error.message, ' ', el('button', { onclick: () => location.reload() }, 'Try again')));
+  const again = () => {
+    if (error.status === 400) history.replaceState(null, '', '/'); // a wrong filter in the address
+    location.reload();
+  };
+  document.body.replaceChildren(el('p', { class: 'loading' }, error.message, ' ', el('button', { onclick: again }, 'Try again')));
 });

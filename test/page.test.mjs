@@ -114,6 +114,14 @@ test('filters stay after a reload, and an import can be undone', { skip }, async
   await page.waitForFunction(() => document.querySelectorAll('.row').length === 2);
 });
 
+test('a wrong filter in the address does not lock the page', { skip }, async () => {
+  await page.goto('/#sort=other');
+  await page.reload();
+  await page.getByText('"sort" must be one of').waitFor();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.getByRole('button', { name: /^Needs review/ }).waitFor({ timeout: 5000 });
+});
+
 test('on a phone the list and the ticket are separate, nothing overflows', { skip }, async () => {
   await page.setViewportSize({ width: 375, height: 700 });
   await page.goto('/#view=all');

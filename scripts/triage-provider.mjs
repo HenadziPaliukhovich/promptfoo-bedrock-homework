@@ -2,6 +2,7 @@
 // measures exactly what the service does. Settings: src/config.mjs.
 import { createClassifier } from '../src/classifier.mjs';
 import { modelConfig } from '../src/config.mjs';
+import { messageOf } from './lib.mjs';
 
 export default class TriageProvider {
   #classifier = createClassifier(modelConfig());
@@ -12,7 +13,7 @@ export default class TriageProvider {
 
   async callApi(prompt, context) {
     try {
-      const { category, priority, confidence, review } = await this.#classifier.classify(context.vars.user_message);
+      const { category, priority, confidence, review } = await this.#classifier.classify(messageOf(context.vars));
       return { output: JSON.stringify({ category, priority }), metadata: { confidence, review } };
     } catch (error) {
       return { error: error.message };

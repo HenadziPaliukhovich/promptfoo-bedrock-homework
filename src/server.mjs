@@ -192,8 +192,10 @@ export function createServer({ config, db, auth, tickets, classifier, log }) {
     }, true],
 
     ['POST', '/api/v1/login', async ({ request, headers }) => {
-      const { name, password } = await readJson(request);
-      if (typeof name !== 'string' || typeof password !== 'string' || name.length > 200 || password.length > 200) throw invalid('Send "name" and "password".');
+      const body = await readJson(request);
+      const { password } = body;
+      if (typeof body.name !== 'string' || typeof password !== 'string' || body.name.length > 200 || password.length > 200) throw invalid('Send "name" and "password".');
+      const name = body.name.trim(); // before it is counted: one limit for one user
       const keys = [[byAddress, address(request)], [byName, name.toLowerCase()]];
       const wait = Math.max(...keys.map(([limiter, key]) => limiter.wait(key)));
       if (wait > 0) {
@@ -201,7 +203,7 @@ export function createServer({ config, db, auth, tickets, classifier, log }) {
       }
       // Counted before the check, so that parallel attempts cannot slip through.
       for (const [limiter, key] of keys) limiter.fail(key);
-      const session = await auth.logIn(name.trim(), password);
+      const session = await auth.logIn(name, password);
       if (!session) {
         log('warn', 'login failed', { address: address(request) });
         throw new HttpError(401, 'wrong_login', 'The name or the password is wrong.');

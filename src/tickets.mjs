@@ -74,6 +74,7 @@ export function createTickets(db, { classifier, maxQueue, concurrency = 1, log }
   let pause = null; // timer of the next try while Ollama is away
   let delay = 0;
   let secondsPerTicket = null;
+  let failedBefore = false; // the last ticket that left the queue has failed
 
   function work() {
     while (!stopping.signal.aborted && pause === null && running.size < concurrency) {
@@ -87,6 +88,27 @@ export function createTickets(db, { classifier, maxQueue, concurrency = 1, log }
     }
   }
 
+  // Keeps the ticket and tries again later, more and more slowly.
+  function hold(row, reason) {
+    statements.release.run(row.id);
+    offlineSince ??= Date.now();
+    offlineReason = reason;
+    delay = Math.min(Math.max(2 * delay, 2000), 60_000);
+    pause ??= setTimeout(resume, delay);
+  }
+
+  // Asks the model something simple. Returns what is wrong with it, or null.
+  async function modelProblem() {
+    try {
+      await classifier.classify('Hello', { signal: stopping.signal });
+      offlineSince = null;
+      delay = 0;
+      return null;
+    } catch (error) {
+      return error.message;
+    }
+  }
+
   async function run(row) {
     const started = Date.now();
     try {
@@ -96,21 +118,20 @@ export function createTickets(db, { classifier, maxQueue, concurrency = 1, log }
       secondsPerTicket = secondsPerTicket === null ? seconds : 0.8 * secondsPerTicket + 0.2 * seconds;
       offlineSince = null;
       delay = 0;
+      failedBefore = false;
       log('info', 'classified', { ticket: row.id, ms: Date.now() - started, category, priority, review });
     } catch (error) {
       if (stopping.signal.aborted) return void statements.release.run(row.id);
       const kind = error.kind ?? 'error';
       log('warn', 'not classified', { ticket: row.id, attempt: row.attempts, kind, error: error.message });
-      if (kind === 'offline') {
-        // Not the ticket's fault: keep it and try again later, more and more slowly.
-        statements.release.run(row.id);
-        offlineSince ??= Date.now();
-        offlineReason = error.message;
-        delay = Math.min(Math.max(2 * delay, 2000), 60_000);
-        pause ??= setTimeout(resume, delay);
-        return;
-      }
+      if (kind === 'offline') return void hold(row, error.message); // not the ticket's fault
       if (kind !== 'rejected' && row.attempts < MAX_ATTEMPTS) return void statements.again.run(error.message, row.id);
+      // Two failed tickets in a row: if the model fails on anything, for example
+      // because it does not fit into memory, the queue has to wait, not to fail.
+      const problem = failedBefore ? await modelProblem() : null;
+      if (stopping.signal.aborted) return void statements.release.run(row.id);
+      if (problem) return void hold(row, problem);
+      failedBefore = true;
       statements.failed.run(error.message, row.id);
     }
     finished.emit(String(row.id));

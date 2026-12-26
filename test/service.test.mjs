@@ -1,7 +1,7 @@
 // The whole service as a real process, with a fake Ollama. No model needed.
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -207,6 +207,17 @@ test('people sign in, change the password and sign out', async () => {
   assert.ok(Number(blocked.headers.get('retry-after')) > 0);
 });
 
+test('spaces around a name do not give more attempts', async () => {
+  await admin('user', 'add', 'anna');
+  const { request } = await start({ TRIAGE_TRUST_PROXY: '1' });
+  const statuses = [];
+  for (let i = 0; i < 24; i += 1) {
+    const name = `${' '.repeat(i)}anna`;
+    statuses.push((await request('POST', '/api/v1/login', { body: { name, password: 'wrong' }, headers: { 'x-forwarded-for': `10.0.0.${i}` } })).status);
+  }
+  assert.deepEqual(statuses, [...Array(20).fill(401), ...Array(4).fill(429)]);
+});
+
 test('a person corrects tickets, and the corrections become test cases', async () => {
   const { request } = await start();
   const add = async (text) => (await request('POST', '/api/v1/classify', { key, body: { text } })).body;
@@ -285,6 +296,31 @@ test('a ticket that the model cannot answer does not block the others', async ()
   assert.equal((await request('POST', '/api/v1/tickets/1/retry', { key })).status, 409);
 });
 
+test('a model that fails on everything stops the queue instead of failing every ticket', async () => {
+  ollama.reply = () => ({ status: 500 });
+  const { request } = await start();
+  await request('POST', '/api/v1/tickets', { key, body: { tickets: Array.from({ length: 20 }, (_, i) => ({ text: `ticket ${i}` })) } });
+  const status = async () => (await request('GET', '/api/v1/status', { key })).body;
+  await until(async () => !(await status()).model.available);
+  const { failed, waiting, model } = await status();
+  assert.deepEqual({ failed, waiting }, { failed: 1, waiting: 19 });
+  assert.match(model.reason, /status 500/);
+  ollama.reply = byKeywords;
+  await request('POST', '/api/v1/queue/resume', { key });
+  await until(async () => (await status()).waiting === 0);
+  assert.equal((await status()).failed, 1);
+  assert.equal((await status()).model.available, true);
+});
+
+test('several bad tickets in a row do not stop the queue', async () => {
+  ollama.reply = (text) => (text.startsWith('poison') ? { status: 400 } : 'BUG/LOW');
+  const { request } = await start();
+  await request('POST', '/api/v1/tickets', { key, body: { tickets: ['poison 1', 'poison 2', 'poison 3', 'fine'].map((text) => ({ text })) } });
+  await until(async () => (await request('GET', '/api/v1/status', { key })).body.waiting === 0);
+  assert.equal((await request('GET', '/api/v1/tickets?status=failed', { key })).body.total, 3);
+  assert.equal((await request('GET', '/api/v1/status', { key })).body.model.available, true);
+});
+
 test('a decision made while the model works is kept', async () => {
   ollama.delay = 500;
   const { request } = await start();
@@ -344,6 +380,24 @@ test('backup and restore', async () => {
   service = await start();
   const { tickets } = (await service.request('GET', '/api/v1/tickets', { key })).body;
   assert.deepEqual(tickets.map(({ text }) => text), ['before the backup']);
+});
+
+test('a restore that fails half-way keeps the current database', async () => {
+  const service = await start();
+  await service.request('POST', '/api/v1/tickets', { key, body: { tickets: Array(100).fill({ text: 'a'.repeat(20_000) }) } });
+  const file = await admin('backup');
+  await service.request('POST', '/api/v1/tickets', { key, body: { tickets: [{ text: 'newest' }] } });
+  await service.stop();
+  // The largest file that the process may write is 500 KB: like a full disk.
+  const command = `ulimit -f 500; trap '' XFSZ; exec "$0" "$@"`;
+  await assert.rejects(
+    promisify(execFile)('bash', ['-c', command, process.execPath, ...NODE, join(root, 'src/admin.mjs'), 'restore', file], { env: environment() }),
+    /nothing was changed/,
+  );
+  const db = new DatabaseSync(join(folder, 'triage.db'));
+  assert.equal(db.prepare('SELECT count(*) AS n FROM tickets').get().n, 101);
+  db.close();
+  assert.ok(!existsSync(join(folder, 'triage.db.new')));
 });
 
 test('a wrong setting or a database of a newer version stops the start', async () => {

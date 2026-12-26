@@ -61,7 +61,7 @@ What this means:
 
 1. Review tickets on the page. Corrections and confirmations are stored next to the model's answer, and the page shows how often it was right.
 2. **Export > Reviewed tickets as test cases** gives a file in the format of `tests.csv`. Remove personal data from it before you share or commit it.
-3. Measure: `npm run gate -- --tests my-tickets.csv`, and `npm run summary -- results/gate.json` for the details.
+3. Measure: `npm run gate -- --tests my-tickets.csv`, and `npm run summary -- results/gate.json` for the details. Do not give such a file to `promptfoo eval` directly: it would run text like `{{...}}` in a ticket as a template.
 4. Change `prompt-triage.txt`, measure again, and check that `npm run gate` still passes on `tests-dev.csv`.
 
 The tickets you review are mostly the doubtful ones, so the share of right answers among them is lower than overall.
