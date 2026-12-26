@@ -1,0 +1,16 @@
+description: "Support Bot Eval, improved prompt, free local model (Ollama)"
+
+# Everything except the prompt is the same as in promptfooconfig.local.yaml.
+prompts:
+  - file://./prompt-improved.txt
+
+providers:
+  $ref: ./promptfooconfig.local.yaml#/providers
+
+tests: tests.csv
+
+evaluateOptions:
+  $ref: ./promptfooconfig.local.yaml#/evaluateOptions
+
+defaultTest:
+  $ref: ./promptfooconfig.holdout.yaml#/defaultTest

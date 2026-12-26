@@ -1,0 +1,33 @@
+{
+  "results": {
+    "results": [
+      {
+        "provider": { "id": "ollama:chat:test-model", "label": "" },
+        "prompt": { "label": "./prompt.txt: You are an AI" },
+        "vars": { "user_message": "a", "expected_category": "BUG", "expected_priority": "HIGH" },
+        "response": { "output": { "category": "BUG", "priority": "HIGH" } }
+      },
+      {
+        "provider": { "id": "ollama:chat:test-model", "label": "" },
+        "prompt": { "label": "./prompt.txt: You are an AI" },
+        "vars": { "user_message": "b", "expected_category": "BUG", "expected_priority": "HIGH" },
+        "response": { "output": "{\"category\": \"BUG\", \"priority\": \"CRITICAL\"}" },
+        "error": "Expected output to equal HIGH"
+      },
+      {
+        "provider": { "id": "ollama:chat:test-model", "label": "" },
+        "prompt": { "label": "./prompt.txt: You are an AI" },
+        "vars": { "user_message": "c", "expected_category": "BILLING", "expected_priority": "LOW" },
+        "response": { "output": "```json\n{\"category\": \"BILLING\", \"priority\": \"LOW\"}\n```" },
+        "error": "Expected output to be valid JSON"
+      },
+      {
+        "provider": { "id": "ollama:chat:test-model", "label": "" },
+        "prompt": { "label": "./prompt.txt: You are an AI" },
+        "vars": { "user_message": "d", "expected_category": "QUESTION", "expected_priority": "LOW" },
+        "response": { "error": "Ollama API error: 500" },
+        "error": "Ollama API error: 500"
+      }
+    ]
+  }
+}

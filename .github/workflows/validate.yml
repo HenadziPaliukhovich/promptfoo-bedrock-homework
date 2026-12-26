@@ -21,5 +21,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      # Static checks only: no model calls, no AWS credentials.
+      # No model calls, no AWS credentials: the tests use a fake local server.
       - run: npm run validate
+      - run: npm test

@@ -20,11 +20,25 @@ This is a **Promptfoo evaluation project** that tests an AI support ticket class
 
 - `prompt.txt` — The prompt under test (the LLM prompt for the support classifier).
 
+- `prompt-improved.txt` — Prompt that follows `homework_requirements.md`, default of `npm run classify`. `prompt.txt` and `tests.csv` are the submitted homework: keep them unchanged.
+
+- `promptfooconfig.local.yaml`, `promptfooconfig.local.improved.yaml` — The two prompts on a free local Ollama model. Never report these results as Bedrock results.
+
+- `scripts/` — `classify`, `eval-local`, `summary` and the offline check; tested in `test/` against a fake Ollama server.
+
 - `promptfooconfig.yaml` — Promptfoo configuration, Bedrock provider settings, and assertion configuration.
 
 ## Common Commands
 
-**Run the evaluation:**
+**Free and local (Ollama):**
+```bash
+npm run -s classify -- "message"
+npm run eval:local
+npm run eval:local:improved
+npm run validate && npm test
+```
+
+**Run the evaluation on Bedrock (paid):**
 ```bash
 promptfoo eval
 ```
