@@ -115,7 +115,7 @@ const isWaiting = (ticket) => ['queued', 'running'].includes(ticket.status);
 // ---------- list ----------
 function reasons(ticket) {
   const texts = {
-    uncertain: ticket.model?.confidence ? `The model was not sure (${Math.floor(ticket.model.confidence * 100)}%).` : 'The model did not say how sure it is.',
+    uncertain: ticket.model?.confidence ? `The model was ${ticket.model.confidence < 0.8 ? 'not sure' : 'not completely sure'} (${Math.floor(ticket.model.confidence * 100)}%).` : 'The model did not answer in the expected form at first.',
     instructions: 'The text contains something like an instruction to the classifier. It may have influenced the answer.',
     long: 'The ticket is long. The model has read only the beginning.',
   };

@@ -43,8 +43,9 @@ test('an answer that is not allowed is asked for again in a fixed format and goe
     ollama.requests.length = 0;
     ollama.reply = (ticket, format) => (format ? 'BUG/LOW' : { raw, answer: 'BUG/HIGH', sure: 1 });
     assert.deepEqual(await classifier.classify('x'), { category: 'BUG', priority: 'LOW', confidence: null, review: ['uncertain'] }, raw);
-    const { format } = ollama.requests[1];
+    const { format, options } = ollama.requests[1];
     assert.equal(format.enum.length, 8);
+    assert.ok(options.num_predict >= 200, 'room to think aloud');
   }
   ollama.reply = () => ({ raw: '"WISH/HIGH"', answer: 'BUG/HIGH', sure: 1 });
   await assert.rejects(classifier.classify('x'), { kind: 'error', message: 'the model gave no valid answer' });

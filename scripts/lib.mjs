@@ -20,11 +20,12 @@ export const checkOllama = (providerId) =>
   createClassifier({ ...modelConfig(), model: providerId.replace(/^ollama:chat:/, '') }).check();
 
 // Runs promptfoo's eval. Wrong answers are the result here, not a failure of the command.
-export function runEval(config, tests, output) {
+// keep: also store the results where "promptfoo view" finds them.
+export function runEval(config, tests, output, { keep = true } = {}) {
   const { status } = spawnSync(
     process.execPath,
-    ['node_modules/promptfoo/dist/src/entrypoint.js', 'eval', '-c', config, '-t', tests, '-o', output, '--no-cache', '--no-share', '--no-table'],
-    { cwd: root, stdio: 'inherit', env: { ...process.env, PROMPTFOO_FAILED_TEST_EXIT_CODE: '0' } },
+    ['node_modules/promptfoo/dist/src/entrypoint.js', 'eval', '-c', config, '-t', tests, '-o', output, '--no-cache', '--no-share', '--no-table', ...(keep ? [] : ['--no-write'])],
+    { cwd: root, stdio: 'inherit', env: { PROMPTFOO_DISABLE_TELEMETRY: '1', PROMPTFOO_DISABLE_UPDATE: '1', ...process.env, PROMPTFOO_FAILED_TEST_EXIT_CODE: '0' } },
   );
   if (status !== 0) process.exit(status ?? 1);
 }

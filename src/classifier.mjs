@@ -108,7 +108,6 @@ export function createClassifier({ baseUrl, model, threads, timeoutMs, reviewBel
         model,
         messages,
         stream: false,
-        think: false,
         ...(format && { format }),
         logprobs: true,
         // Report a ticket that does not fit instead of cutting the prompt.
@@ -118,7 +117,8 @@ export function createClassifier({ baseUrl, model, threads, timeoutMs, reviewBel
           temperature: 0,
           seed: 1,
           num_ctx: CONTEXT_TOKENS,
-          num_predict: 20,
+          // With a format, Ollama may let the model think aloud before the answer.
+          num_predict: format ? 300 : 20,
           ...(threads > 0 && { num_thread: threads }),
         },
       },

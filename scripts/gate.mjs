@@ -1,21 +1,22 @@
 // Quality gate: runs the service's classifier on the development set and fails if
 // a value is worse than in quality-gate.json. Local and free.
-// Usage: node scripts/gate.mjs [--from results.json] [--tests more.csv]
+// Usage: node scripts/gate.mjs [--from results.json] [--tests more.csv] [--output results.json]
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { createClassifier } from '../src/classifier.mjs';
 import { modelConfig } from '../src/config.mjs';
 import { CATEGORIES, isRight, PRIORITIES, readResults, root, runEval } from './lib.mjs';
 
-const { values } = parseArgs({ options: { from: { type: 'string' }, tests: { type: 'string', default: 'tests-dev.csv' } } });
+const { values } = parseArgs({ options: { from: { type: 'string' }, tests: { type: 'string', default: 'tests-dev.csv' }, output: { type: 'string', default: 'results/gate.json' } } });
 const limits = JSON.parse(readFileSync(`${root}/quality-gate.json`, 'utf8'));
 
-const file = values.from ?? 'results/gate.json';
+const file = values.from ?? values.output;
 let results;
 try {
   if (!values.from) {
     await createClassifier(modelConfig()).check();
-    runEval('promptfooconfig.triage.yaml', values.tests, file);
+    // Tickets of real customers do not belong into promptfoo's own database.
+    runEval('promptfooconfig.triage.yaml', values.tests, file, { keep: values.tests === 'tests-dev.csv' });
   }
   results = [...readResults(file).values()].flat();
 } catch (error) {

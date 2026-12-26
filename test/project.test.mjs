@@ -176,7 +176,7 @@ test('the quality gate passes good results and fails bad ones', async () => {
 
   // The fake model answers BUG/HIGH to everything.
   requests.length = 0;
-  const bad = await run('scripts/gate.mjs');
+  const bad = await run('scripts/gate.mjs', ['--output', join(home, 'gate.json')]);
   assert.equal(requests.length, 112);
   assert.equal(bad.code, 1);
   assert.match(bad.stdout, /FAIL both labels correct: 18\.8% \(at least/);
