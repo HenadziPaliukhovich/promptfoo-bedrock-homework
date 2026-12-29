@@ -200,6 +200,7 @@ test('tickets of customers are measured as they are, never run', async () => {
     '{{ 7 * 7 }} items are missing',
     `file://${secret}`,
     '{% if %} "quoted", ü',
+    'A longer ticket: the invoice of March was paid twice and nobody has answered for a week.',
   ];
   const tests = join(home, 'my-tickets.csv');
   writeFileSync(tests, TEST_CASE_HEADER + texts.map((text) => testCaseLine({ text, category: 'BUG', priority: 'HIGH' })).join(''));

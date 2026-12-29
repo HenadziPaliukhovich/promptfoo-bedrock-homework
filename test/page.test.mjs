@@ -65,6 +65,7 @@ test('from sign-in to exported test cases', { skip }, async () => {
   await page.keyboard.press('i');
   await page.getByRole('button', { name: 'CSV file' }).click();
   await page.locator('#file').setInputFiles(file);
+  await page.locator('#preview').getByText('3 tickets').waitFor();
   assert.match(await text('#preview'), /3 tickets[\s\S]*1 row without text[\s\S]*same ticket ID/);
   await page.getByRole('button', { name: 'Add 3 tickets' }).click();
   await page.getByText('2 tickets added. 1 already known by ID.').waitFor();
