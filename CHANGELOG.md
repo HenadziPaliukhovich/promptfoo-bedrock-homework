@@ -17,6 +17,11 @@
 - The quality gate and the summary fail if there are no results, and never read the file of an earlier run.
 - "Try again" works when the address of the page has a wrong filter.
 - An answer with unusable probabilities goes to a person.
+- When two people work through the same list, a ticket that a colleague has decided or deleted no longer stays open as if nothing had happened.
+- "Undo" after changing an earlier decision brings that decision back instead of removing the review, and the list shows the new labels at once.
+- While the model is missing, the page says that it is not downloaded yet, and a new reason replaces the old one.
+- "Next" and "Previous" start at the top of the page, and the warnings of a CSV import are no longer cut off.
+- After signing in again, a prepared import is still there without the old error message.
 
 ## 2.0.0 - 2026-12-26
 

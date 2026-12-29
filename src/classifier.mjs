@@ -100,7 +100,7 @@ export function createClassifier({ baseUrl, model, threads, timeoutMs, reviewBel
     // The answer can quote the ticket, so only the status goes into the message.
     await response.body?.cancel();
     const kind = { 404: 'offline', 503: 'offline', 400: 'rejected' }[response.status] ?? 'error';
-    throw new ModelError(kind, `Ollama answered with status ${response.status}`);
+    throw new ModelError(kind, response.status === 404 ? `the model ${model} is not downloaded yet` : `Ollama answered with status ${response.status}`);
   }
 
   // Resolves if Ollama runs and has the model; throws a ModelError with a hint otherwise.

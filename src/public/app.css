@@ -116,8 +116,7 @@ textarea { width: 100%; resize: vertical; }
 .columns select { width: 100%; min-width: 0; }
 .columns .check { grid-column: 1 / -1; }
 .preview:not(:empty) { display: grid; gap: 6px; padding: 12px; border-radius: var(--radius); background: var(--bg); font-size: 14px; }
-.preview p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.preview .sample { color: var(--soft); }
+.preview .sample { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
 .buttons { display: flex; justify-content: flex-end; gap: 8px; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; }
 dd { margin: 0; }
