@@ -26,8 +26,10 @@ export const checkOllama = (providerId) =>
 // file. In a ticket both are just text, so tickets of customers travel encoded.
 // Only the service's classifier (triage-provider.mjs) can read them.
 const ENCODED = 'user_message_base64';
+// promptfoo stores a long value of only base64 characters as "[REDACTED]", like a key.
+const PREFIX = 'base64:';
 export const messageOf = (vars) =>
-  vars[ENCODED] === undefined ? vars.user_message : Buffer.from(vars[ENCODED], 'base64').toString();
+  vars[ENCODED] === undefined ? vars.user_message : Buffer.from(vars[ENCODED].replace(PREFIX, ''), 'base64').toString();
 
 const RUNS = /\{[{%#]|^\s*(file|package):/;
 function refuseTemplates(file) {
@@ -40,7 +42,7 @@ function encodeTests(file, output) {
   const names = ['user_message', 'expected_category', 'expected_priority'];
   const [message, ...labels] = names.map((name) => header.findIndex((cell) => cell.trim() === name));
   if ([message, ...labels].includes(-1)) throw new Error(`${file} must have the columns ${names.join(', ')}.`);
-  const encoded = rows.map((row) => [Buffer.from(row[message] ?? '').toString('base64'), ...labels.map((column) => row[column]?.trim())]);
+  const encoded = rows.map((row) => [PREFIX + Buffer.from(row[message] ?? '').toString('base64'), ...labels.map((column) => row[column]?.trim())]);
   writeFileSync(output, [[ENCODED, ...names.slice(1)], ...encoded].map(csvLine).join(''), { mode: 0o600 });
 }
 

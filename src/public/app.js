@@ -182,7 +182,21 @@ async function load() {
   page = result;
   // The last ticket of the last page may have left this view.
   if (page.tickets.length === 0 && page.total > 0) return setFilter({ offset: Math.floor((page.total - 1) / PAGE) * PAGE });
-  const fresh = page.tickets.find(({ id }) => id === selected?.id);
+  let fresh = page.tickets.find(({ id }) => id === selected?.id);
+  if (selected && !fresh) {
+    // It has left this list: a colleague may have decided about it or deleted it.
+    const { id } = selected;
+    fresh = await api('GET', `/tickets/${id}`).catch((error) => {
+      if (error.status !== 404) throw error;
+      return null;
+    });
+    if (current !== loading) return;
+    if (selected?.id !== id) fresh = null; // another one was opened meanwhile
+    else if (!fresh) {
+      closeDetail();
+      toast('Somebody has deleted this ticket.');
+    }
+  }
   if (fresh && JSON.stringify(fresh) !== JSON.stringify(selected)) {
     const edited = choice && (choice.category !== selected.category || choice.priority !== selected.priority);
     selected = fresh;
@@ -199,6 +213,7 @@ function setFilter(changes) {
   if (changes.offset === undefined || Object.keys(changes).length > 1) closeDetail();
   writeHash();
   renderControls();
+  for (const part of ['.list', '.split']) $(part).scrollTop = 0; // the one that scrolls depends on the width
   return attempt(load);
 }
 
@@ -297,25 +312,29 @@ async function reloadAfter(id, leaves) {
   const next = page.tickets[index + 1] ?? (leaves ? page.tickets[index - 1] : page.tickets[index]);
   closeDetail();
   if (next && next.id !== id) select(next, { open });
-  await refresh();
+  await refresh({ changed: true });
 }
 
 let saving = false;
 async function saveReview() {
   if (saving || !choice?.category || !choice?.priority) return;
   saving = true;
-  const { id } = selected;
+  const { id, reviewed_at: again, category, priority } = selected;
   const saved = await attempt(() => api('PATCH', `/tickets/${id}`, choice));
   saving = false;
   if (!saved) return;
-  toast(`${saved.external_id ?? `#${id}`}: ${LABEL[saved.category]}, ${LABEL[saved.priority]}`, { label: 'Undo', run: () => attempt(async () => { await api('DELETE', `/tickets/${id}/review`); await refresh(); }) });
+  toast(`${saved.external_id ?? `#${id}`}: ${LABEL[saved.category]}, ${LABEL[saved.priority]}`, { label: 'Undo', run: () => attempt(async () => {
+    // Back to what was there before: an earlier decision, or none.
+    await (again ? api('PATCH', `/tickets/${id}`, { category, priority }) : api('DELETE', `/tickets/${id}/review`));
+    await refresh({ changed: true });
+  }) });
   await attempt(() => reloadAfter(id, filter.view === 'review'));
 }
 const undoReview = () => attempt(async () => {
   selected = await api('DELETE', `/tickets/${selected.id}/review`);
   choice = { category: selected.category, priority: selected.priority };
   renderDetail();
-  await refresh();
+  await refresh({ changed: true });
 });
 const retry = () => attempt(async () => {
   await api('POST', `/tickets/${selected.id}/retry`);
@@ -342,9 +361,9 @@ function renderStatus() {
   if ($('#queue').textContent !== text) $('#queue').textContent = text;
   const banner = $('#banner');
   if (model.available) banner.hidden = true;
-  else if (banner.hidden || banner.dataset.waiting !== String(waiting)) {
-    banner.dataset.waiting = waiting;
-    banner.replaceChildren(`The model is not available: ${model.reason} ${plural(waiting, 'ticket')} waiting; they are classified as soon as it is back. `,
+  else if (banner.hidden || banner.dataset.state !== `${waiting} ${model.reason}`) {
+    banner.dataset.state = `${waiting} ${model.reason}`;
+    banner.replaceChildren(`The model is not available: ${model.reason}. ${plural(waiting, 'ticket')} waiting for it. `,
       el('button', { onclick: () => attempt(async () => { await api('POST', '/queue/resume'); await refresh(); }) }, 'Try now'));
     banner.hidden = false;
   }
@@ -353,14 +372,14 @@ function renderStatus() {
   $('#accuracy').textContent = `The model was right in ${right} of the ${checked} tickets that people have reviewed.`;
 }
 
-async function refresh() {
+async function refresh({ changed = false } = {}) {
   clearTimeout(timer);
   try {
     const before = JSON.stringify(status);
     status = await api('GET', '/status');
     renderStatus();
-    // "seconds_left" changes all the time and says nothing about the list.
-    if (before !== JSON.stringify(status) || page.tickets.some(isWaiting)) await load();
+    // Another label for a reviewed ticket need not change any number in the status.
+    if (changed || before !== JSON.stringify(status) || page.tickets.some(isWaiting)) await load();
     if ($('#banner').dataset.lost) {
       delete $('#banner').dataset.lost;
       $('#banner').hidden = status.model.available;
@@ -515,6 +534,8 @@ async function sendImport() {
     }
   } catch (error) {
     // Everything before `sent` is stored. Offer only the rest again.
+    // Without a session the sign-in page says what to do; the text stays here.
+    if (error.status === 401 && sent === 0) return;
     formError(form, sent > 0 ? `${error.message} The first ${sent} tickets are added; ${all.length - sent} are not.` : error.message);
     items = all.slice(sent);
     $('#import-send').textContent = `Add the other ${items.length}`;
